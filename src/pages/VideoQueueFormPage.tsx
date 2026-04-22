@@ -327,6 +327,25 @@ export default function VideoQueueFormPage() {
           />
         </div>
 
+        {/* Content Type */}
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-foreground">
+            Content Type
+          </label>
+          <Select value={contentType} onValueChange={(v) => setContentType(v as ContentType)}>
+            <SelectTrigger className="w-full rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(CONTENT_TYPE_META) as ContentType[]).map((t) => (
+                <SelectItem key={t} value={t}>
+                  {CONTENT_TYPE_META[t].label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         {/* Status & Priority */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
@@ -340,7 +359,7 @@ export default function VideoQueueFormPage() {
               <SelectContent>
                 {statusOptions.map((s) => (
                   <SelectItem key={s} value={s}>
-                    <span className="capitalize">{s}</span>
+                    <span className="capitalize">{CONTENT_TYPE_META[contentType].stageLabels[s] ?? s}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
