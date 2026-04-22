@@ -306,6 +306,20 @@ export default function VideoQueuePage() {
             />
           </div>
 
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger className="h-10 w-[165px] rounded-xl border-border bg-background text-sm">
+              <SelectValue placeholder="All types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All types</SelectItem>
+              <SelectItem value="video">Video</SelectItem>
+              <SelectItem value="medium_article">Medium Article</SelectItem>
+              <SelectItem value="linkedin_article">LinkedIn Article</SelectItem>
+              <SelectItem value="x_article">X Article</SelectItem>
+              <SelectItem value="newsletter_issue">Newsletter Issue</SelectItem>
+            </SelectContent>
+          </Select>
+
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="h-10 w-[165px] rounded-xl border-border bg-background text-sm">
               <SelectValue placeholder="All statuses" />
