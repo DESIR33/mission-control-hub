@@ -174,6 +174,7 @@ export default function VideoQueueFormPage() {
           sponsoringCompanyName: sponsor?.name ?? null,
           sponsoringCompanyLogo: sponsor?.logo_url ?? null,
           productionCost: productionCost ? Number(productionCost) : null,
+          newsletterIssueId: contentType === "newsletter_issue" ? (newsletterIssueId || null) : null,
         },
         {
           onSuccess: async () => {
@@ -228,6 +229,8 @@ export default function VideoQueueFormPage() {
           sponsoringCompanyName: sponsor?.name ?? null,
           sponsoringCompanyLogo: sponsor?.logo_url ?? null,
           productionCost: productionCost ? Number(productionCost) : null,
+          newsletterIssueId: contentType === "newsletter_issue" ? (newsletterIssueId || null) : null,
+          source: contentType === "newsletter_issue" && newsletterIssueId ? "beehiiv" : "manual",
           checklists: checklistItems.map((label) => ({ label })),
         },
         {
