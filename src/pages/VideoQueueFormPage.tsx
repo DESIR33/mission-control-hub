@@ -30,6 +30,7 @@ import {
 } from "@/hooks/use-video-queue";
 import { useCompanies } from "@/hooks/use-companies";
 import { useWorkspace } from "@/hooks/use-workspace";
+import { useNewsletterIssues } from "@/hooks/use-newsletter-issues";
 import { cn } from "@/lib/utils";
 import { syncPipelineToDeal } from "@/hooks/use-pipeline-deal-sync";
 import { useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,7 @@ export default function VideoQueueFormPage() {
     id ?? null
   );
   const { data: companies = [] } = useCompanies();
+  const { data: newsletterIssues = [] } = useNewsletterIssues();
   const { workspaceId, isLoading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspace();
   const createVideo = useCreateVideo();
   const updateVideo = useUpdateVideo();
@@ -85,6 +87,7 @@ export default function VideoQueueFormPage() {
   const [checklistItems, setChecklistItems] = useState<string[]>([]);
   const [newChecklistItem, setNewChecklistItem] = useState("");
   const [productionCost, setProductionCost] = useState("");
+  const [newsletterIssueId, setNewsletterIssueId] = useState<string>("");
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -105,6 +108,7 @@ export default function VideoQueueFormPage() {
       setCompanyId(existingVideo.company?.id ?? "");
       setSponsoringCompanyId(existingVideo.sponsoringCompany?.id ?? "");
       setProductionCost(existingVideo.productionCost != null ? String(existingVideo.productionCost) : "");
+      setNewsletterIssueId(existingVideo.newsletterIssueId ?? "");
     }
   }, [existingVideo, isEditing]);
 
@@ -170,6 +174,7 @@ export default function VideoQueueFormPage() {
           sponsoringCompanyName: sponsor?.name ?? null,
           sponsoringCompanyLogo: sponsor?.logo_url ?? null,
           productionCost: productionCost ? Number(productionCost) : null,
+          newsletterIssueId: contentType === "newsletter_issue" ? (newsletterIssueId || null) : null,
         },
         {
           onSuccess: async () => {
@@ -224,6 +229,8 @@ export default function VideoQueueFormPage() {
           sponsoringCompanyName: sponsor?.name ?? null,
           sponsoringCompanyLogo: sponsor?.logo_url ?? null,
           productionCost: productionCost ? Number(productionCost) : null,
+          newsletterIssueId: contentType === "newsletter_issue" ? (newsletterIssueId || null) : null,
+          source: contentType === "newsletter_issue" && newsletterIssueId ? "beehiiv" : "manual",
           checklists: checklistItems.map((label) => ({ label })),
         },
         {
@@ -345,6 +352,40 @@ export default function VideoQueueFormPage() {
             </SelectContent>
           </Select>
         </div>
+
+        {/* Newsletter linking — only when content type is newsletter_issue */}
+        {contentType === "newsletter_issue" && (
+          <div className="rounded-xl border border-border p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium text-foreground">
+                Linked Newsletter Issue
+              </label>
+              {existingVideo?.source === "beehiiv" && (
+                <Badge variant="secondary" className="text-[10px]">Auto-synced from Beehiiv</Badge>
+              )}
+            </div>
+            <Select
+              value={newsletterIssueId || "none"}
+              onValueChange={(v) => setNewsletterIssueId(v === "none" ? "" : v)}
+            >
+              <SelectTrigger className="w-full rounded-xl">
+                <SelectValue placeholder="Pick an issue (or leave unlinked for a draft)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None — manual draft</SelectItem>
+                {newsletterIssues.map((iss) => (
+                  <SelectItem key={iss.id} value={iss.id}>
+                    {iss.subject || iss.name || "Untitled issue"}
+                    {iss.publish_date ? ` · ${format(parseISO(iss.publish_date), "MMM d, yyyy")}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Beehiiv issues auto-create pipeline entries. Manually link an existing issue here, or leave blank for a brand-new draft you'll write outside Beehiiv.
+            </p>
+          </div>
+        )}
 
         {/* Status & Priority */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
