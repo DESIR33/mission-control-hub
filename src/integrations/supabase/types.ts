@@ -3005,6 +3005,106 @@ export type Database = {
           },
         ]
       }
+      content_pipeline: {
+        Row: {
+          body_markdown: string | null
+          content_type: string
+          created_at: string
+          created_by: string | null
+          deal_id: string | null
+          description: string | null
+          external_id: string | null
+          id: string
+          metadata: Json | null
+          newsletter_issue_id: string | null
+          notes: string | null
+          priority: string
+          published_url: string | null
+          scheduled_date: string | null
+          script_content: string | null
+          source: string
+          status: string
+          thumbnail_url: string | null
+          title: string
+          updated_at: string
+          word_count: number | null
+          workspace_id: string
+          youtube_video_id: string | null
+        }
+        Insert: {
+          body_markdown?: string | null
+          content_type?: string
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          external_id?: string | null
+          id?: string
+          metadata?: Json | null
+          newsletter_issue_id?: string | null
+          notes?: string | null
+          priority?: string
+          published_url?: string | null
+          scheduled_date?: string | null
+          script_content?: string | null
+          source?: string
+          status?: string
+          thumbnail_url?: string | null
+          title: string
+          updated_at?: string
+          word_count?: number | null
+          workspace_id: string
+          youtube_video_id?: string | null
+        }
+        Update: {
+          body_markdown?: string | null
+          content_type?: string
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          external_id?: string | null
+          id?: string
+          metadata?: Json | null
+          newsletter_issue_id?: string | null
+          notes?: string | null
+          priority?: string
+          published_url?: string | null
+          scheduled_date?: string | null
+          script_content?: string | null
+          source?: string
+          status?: string
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string
+          word_count?: number | null
+          workspace_id?: string
+          youtube_video_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_pipeline_newsletter_issue_id_fkey"
+            columns: ["newsletter_issue_id"]
+            isOneToOne: false
+            referencedRelation: "newsletter_issues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_queue_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_queue_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_sponsor_taxonomy: {
         Row: {
           affinity_score: number
@@ -8376,81 +8476,6 @@ export type Database = {
           },
         ]
       }
-      video_queue: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          deal_id: string | null
-          description: string | null
-          id: string
-          metadata: Json | null
-          notes: string | null
-          priority: string
-          published_url: string | null
-          scheduled_date: string | null
-          script_content: string | null
-          status: string
-          thumbnail_url: string | null
-          title: string
-          updated_at: string
-          workspace_id: string
-          youtube_video_id: string | null
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          deal_id?: string | null
-          description?: string | null
-          id?: string
-          metadata?: Json | null
-          notes?: string | null
-          priority?: string
-          published_url?: string | null
-          scheduled_date?: string | null
-          script_content?: string | null
-          status?: string
-          thumbnail_url?: string | null
-          title: string
-          updated_at?: string
-          workspace_id: string
-          youtube_video_id?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          deal_id?: string | null
-          description?: string | null
-          id?: string
-          metadata?: Json | null
-          notes?: string | null
-          priority?: string
-          published_url?: string | null
-          scheduled_date?: string | null
-          script_content?: string | null
-          status?: string
-          thumbnail_url?: string | null
-          title?: string
-          updated_at?: string
-          workspace_id?: string
-          youtube_video_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "video_queue_deal_id_fkey"
-            columns: ["deal_id"]
-            isOneToOne: false
-            referencedRelation: "deals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "video_queue_workspace_id_fkey"
-            columns: ["workspace_id"]
-            isOneToOne: false
-            referencedRelation: "workspaces"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       video_repurposes: {
         Row: {
           created_at: string
@@ -10850,7 +10875,106 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      video_queue: {
+        Row: {
+          body_markdown: string | null
+          content_type: string | null
+          created_at: string | null
+          created_by: string | null
+          deal_id: string | null
+          description: string | null
+          external_id: string | null
+          id: string | null
+          metadata: Json | null
+          newsletter_issue_id: string | null
+          notes: string | null
+          priority: string | null
+          published_url: string | null
+          scheduled_date: string | null
+          script_content: string | null
+          source: string | null
+          status: string | null
+          thumbnail_url: string | null
+          title: string | null
+          updated_at: string | null
+          word_count: number | null
+          workspace_id: string | null
+          youtube_video_id: string | null
+        }
+        Insert: {
+          body_markdown?: string | null
+          content_type?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          external_id?: string | null
+          id?: string | null
+          metadata?: Json | null
+          newsletter_issue_id?: string | null
+          notes?: string | null
+          priority?: string | null
+          published_url?: string | null
+          scheduled_date?: string | null
+          script_content?: string | null
+          source?: string | null
+          status?: string | null
+          thumbnail_url?: string | null
+          title?: string | null
+          updated_at?: string | null
+          word_count?: number | null
+          workspace_id?: string | null
+          youtube_video_id?: string | null
+        }
+        Update: {
+          body_markdown?: string | null
+          content_type?: string | null
+          created_at?: string | null
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          external_id?: string | null
+          id?: string | null
+          metadata?: Json | null
+          newsletter_issue_id?: string | null
+          notes?: string | null
+          priority?: string | null
+          published_url?: string | null
+          scheduled_date?: string | null
+          script_content?: string | null
+          source?: string | null
+          status?: string | null
+          thumbnail_url?: string | null
+          title?: string | null
+          updated_at?: string | null
+          word_count?: number | null
+          workspace_id?: string | null
+          youtube_video_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_pipeline_newsletter_issue_id_fkey"
+            columns: ["newsletter_issue_id"]
+            isOneToOne: false
+            referencedRelation: "newsletter_issues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_queue_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_queue_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       accept_workspace_invite: {
