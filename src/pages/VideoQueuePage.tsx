@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Calendar,
@@ -15,7 +15,6 @@ import {
   Search,
   Trash2,
   Repeat2,
-  Mail,
   FileText,
   Newspaper,
 } from "lucide-react";
