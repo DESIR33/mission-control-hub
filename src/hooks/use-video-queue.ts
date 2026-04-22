@@ -260,6 +260,10 @@ export function useUpdateVideo() {
       if (input.description !== undefined) update.description = input.description;
       if (input.status !== undefined) update.status = input.status;
       if (input.priority !== undefined) update.priority = input.priority;
+      if (input.contentType !== undefined) update.content_type = input.contentType;
+      if (input.publishedUrl !== undefined) update.published_url = input.publishedUrl;
+      if (input.bodyMarkdown !== undefined) update.body_markdown = input.bodyMarkdown;
+      if (input.wordCount !== undefined) update.word_count = input.wordCount;
       if (input.targetPublishDate !== undefined) update.scheduled_date = input.targetPublishDate;
 
       // Update metadata for all extended fields (company, sponsors, platforms, etc.)
