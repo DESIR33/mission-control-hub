@@ -110,6 +110,7 @@ export default function VideoQueuePage() {
   );
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteVideoId, setDeleteVideoId] = useState<number | string | null>(null);
   const [activeTab, setActiveTab] = useState<"queue" | "repurposing">("queue");
