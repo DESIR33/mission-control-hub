@@ -93,6 +93,8 @@ export interface CreateVideoInput {
   checklists?: Array<{ label: string; completed?: boolean }>;
   scriptContent?: string | null;
   productionCost?: number | null;
+  newsletterIssueId?: string | null;
+  source?: string | null;
 }
 
 export interface UpdateVideoInput {
@@ -117,6 +119,8 @@ export interface UpdateVideoInput {
   youtubeVideoId?: string | null;
   scriptContent?: string | null;
   productionCost?: number | null;
+  newsletterIssueId?: string | null;
+  source?: string | null;
 }
 
 function mapRow(row: any): VideoQueueItem {
@@ -227,9 +231,11 @@ export function useCreateVideo() {
         status: input.status ?? "idea",
         priority: input.priority ?? "medium",
         content_type: input.contentType ?? "video",
+        source: input.source ?? "manual",
         published_url: input.publishedUrl ?? null,
         body_markdown: input.bodyMarkdown ?? null,
         word_count: input.wordCount ?? null,
+        newsletter_issue_id: input.newsletterIssueId ?? null,
         scheduled_date: input.targetPublishDate ?? null,
         metadata: metadata as any,
       } as any);
@@ -265,6 +271,8 @@ export function useUpdateVideo() {
       if (input.bodyMarkdown !== undefined) update.body_markdown = input.bodyMarkdown;
       if (input.wordCount !== undefined) update.word_count = input.wordCount;
       if (input.targetPublishDate !== undefined) update.scheduled_date = input.targetPublishDate;
+      if (input.newsletterIssueId !== undefined) update.newsletter_issue_id = input.newsletterIssueId;
+      if (input.source !== undefined) update.source = input.source;
 
       // Update metadata for all extended fields (company, sponsors, platforms, etc.)
       const newMeta = { ...existingMeta };
