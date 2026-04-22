@@ -24,6 +24,8 @@ import {
   useCreateVideo,
   useUpdateVideo,
   useVideoQueueItem,
+  CONTENT_TYPE_META,
+  type ContentType,
   type VideoQueueItem,
 } from "@/hooks/use-video-queue";
 import { useCompanies } from "@/hooks/use-companies";
@@ -70,6 +72,7 @@ export default function VideoQueueFormPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [contentType, setContentType] = useState<ContentType>("video");
   const [status, setStatus] = useState<VideoQueueItem["status"]>("idea");
   const [priority, setPriority] = useState<VideoQueueItem["priority"]>("medium");
   const [targetPublishDate, setTargetPublishDate] = useState<Date | undefined>(
@@ -89,6 +92,7 @@ export default function VideoQueueFormPage() {
     if (existingVideo && isEditing) {
       setTitle(existingVideo.title);
       setDescription(existingVideo.description ?? "");
+      setContentType(existingVideo.contentType);
       setStatus(existingVideo.status);
       setPriority(existingVideo.priority);
       setTargetPublishDate(
