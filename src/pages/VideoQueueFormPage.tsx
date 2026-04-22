@@ -30,6 +30,7 @@ import {
 } from "@/hooks/use-video-queue";
 import { useCompanies } from "@/hooks/use-companies";
 import { useWorkspace } from "@/hooks/use-workspace";
+import { useNewsletterIssues } from "@/hooks/use-newsletter-issues";
 import { cn } from "@/lib/utils";
 import { syncPipelineToDeal } from "@/hooks/use-pipeline-deal-sync";
 import { useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,7 @@ export default function VideoQueueFormPage() {
     id ?? null
   );
   const { data: companies = [] } = useCompanies();
+  const { data: newsletterIssues = [] } = useNewsletterIssues();
   const { workspaceId, isLoading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspace();
   const createVideo = useCreateVideo();
   const updateVideo = useUpdateVideo();
@@ -85,6 +87,7 @@ export default function VideoQueueFormPage() {
   const [checklistItems, setChecklistItems] = useState<string[]>([]);
   const [newChecklistItem, setNewChecklistItem] = useState("");
   const [productionCost, setProductionCost] = useState("");
+  const [newsletterIssueId, setNewsletterIssueId] = useState<string>("");
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -105,6 +108,7 @@ export default function VideoQueueFormPage() {
       setCompanyId(existingVideo.company?.id ?? "");
       setSponsoringCompanyId(existingVideo.sponsoringCompany?.id ?? "");
       setProductionCost(existingVideo.productionCost != null ? String(existingVideo.productionCost) : "");
+      setNewsletterIssueId(existingVideo.newsletterIssueId ?? "");
     }
   }, [existingVideo, isEditing]);
 
