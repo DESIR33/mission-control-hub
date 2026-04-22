@@ -226,6 +226,10 @@ export function useCreateVideo() {
         description: input.description ?? null,
         status: input.status ?? "idea",
         priority: input.priority ?? "medium",
+        content_type: input.contentType ?? "video",
+        published_url: input.publishedUrl ?? null,
+        body_markdown: input.bodyMarkdown ?? null,
+        word_count: input.wordCount ?? null,
         scheduled_date: input.targetPublishDate ?? null,
         metadata: metadata as any,
       } as any);
