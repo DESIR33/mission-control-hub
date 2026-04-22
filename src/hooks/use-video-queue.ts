@@ -3,12 +3,57 @@ import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { getFreshness } from "@/config/data-freshness";
 
+export type ContentType =
+  | "video"
+  | "medium_article"
+  | "linkedin_article"
+  | "x_article"
+  | "newsletter_issue";
+
+export const CONTENT_TYPE_META: Record<
+  ContentType,
+  { label: string; short: string; stageLabels: Record<string, string> }
+> = {
+  video: {
+    label: "Video",
+    short: "Video",
+    stageLabels: { idea: "Idea", scripting: "Script", recording: "Film", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  medium_article: {
+    label: "Medium Article",
+    short: "Medium",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  linkedin_article: {
+    label: "LinkedIn Article",
+    short: "LinkedIn",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  x_article: {
+    label: "X Article",
+    short: "X",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  newsletter_issue: {
+    label: "Newsletter Issue",
+    short: "Newsletter",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Scheduled", published: "Sent" },
+  },
+};
+
 export interface VideoQueueItem {
   id: string;
   title: string;
   description: string | null;
   status: "idea" | "scripting" | "recording" | "editing" | "scheduled" | "published";
   priority: "low" | "medium" | "high";
+  contentType: ContentType;
+  source: string;
+  publishedUrl: string | null;
+  bodyMarkdown: string | null;
+  wordCount: number | null;
+  newsletterIssueId: string | null;
+  externalId: string | null;
   targetPublishDate: string | null;
   platforms: string[];
   isSponsored: boolean;
@@ -32,6 +77,10 @@ export interface CreateVideoInput {
   description?: string;
   status?: VideoQueueItem["status"];
   priority?: VideoQueueItem["priority"];
+  contentType?: ContentType;
+  publishedUrl?: string | null;
+  bodyMarkdown?: string | null;
+  wordCount?: number | null;
   targetPublishDate?: string | null;
   platforms?: string[];
   isSponsored?: boolean;
@@ -52,6 +101,10 @@ export interface UpdateVideoInput {
   description?: string | null;
   status?: VideoQueueItem["status"];
   priority?: VideoQueueItem["priority"];
+  contentType?: ContentType;
+  publishedUrl?: string | null;
+  bodyMarkdown?: string | null;
+  wordCount?: number | null;
   targetPublishDate?: string | null;
   platforms?: string[];
   isSponsored?: boolean;
@@ -74,6 +127,13 @@ function mapRow(row: any): VideoQueueItem {
     description: row.description,
     status: row.status,
     priority: row.priority,
+    contentType: (row.content_type ?? "video") as ContentType,
+    source: row.source ?? "manual",
+    publishedUrl: row.published_url ?? null,
+    bodyMarkdown: row.body_markdown ?? null,
+    wordCount: row.word_count ?? null,
+    newsletterIssueId: row.newsletter_issue_id ?? null,
+    externalId: row.external_id ?? null,
     targetPublishDate: row.scheduled_date ?? null,
     platforms: meta.platforms ?? [],
     isSponsored: meta.isSponsored ?? false,
@@ -99,8 +159,8 @@ export function useVideoQueue() {
     queryKey: ["video-queue", workspaceId],
     queryFn: async (): Promise<VideoQueueItem[]> => {
       const { data, error } = await supabase
-        .from("video_queue")
-        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content")
+        .from("content_pipeline")
+        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content, content_type, source, published_url, body_markdown, word_count, newsletter_issue_id, external_id")
         .eq("workspace_id", workspaceId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -117,8 +177,8 @@ export function useVideoQueueItem(id: number | string | null) {
     queryKey: ["video-queue", workspaceId, id],
     queryFn: async (): Promise<VideoQueueItem | null> => {
       const { data, error } = await supabase
-        .from("video_queue")
-        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content")
+        .from("content_pipeline")
+        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content, content_type, source, published_url, body_markdown, word_count, newsletter_issue_id, external_id")
         .eq("id", String(id))
         .single();
       if (error) throw error;
@@ -160,12 +220,16 @@ export function useCreateVideo() {
       metadata.scriptContent = input.scriptContent ?? null;
       if (input.productionCost != null) metadata.productionCost = input.productionCost;
 
-      const { error } = await supabase.from("video_queue").insert({
+      const { error } = await supabase.from("content_pipeline").insert({
         workspace_id: workspaceId,
         title: input.title,
         description: input.description ?? null,
         status: input.status ?? "idea",
         priority: input.priority ?? "medium",
+        content_type: input.contentType ?? "video",
+        published_url: input.publishedUrl ?? null,
+        body_markdown: input.bodyMarkdown ?? null,
+        word_count: input.wordCount ?? null,
         scheduled_date: input.targetPublishDate ?? null,
         metadata: metadata as any,
       } as any);
@@ -182,7 +246,7 @@ export function useUpdateVideo() {
     mutationFn: async (input: UpdateVideoInput) => {
       // Fetch existing row to merge metadata
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(input.id))
         .single();
@@ -196,6 +260,10 @@ export function useUpdateVideo() {
       if (input.description !== undefined) update.description = input.description;
       if (input.status !== undefined) update.status = input.status;
       if (input.priority !== undefined) update.priority = input.priority;
+      if (input.contentType !== undefined) update.content_type = input.contentType;
+      if (input.publishedUrl !== undefined) update.published_url = input.publishedUrl;
+      if (input.bodyMarkdown !== undefined) update.body_markdown = input.bodyMarkdown;
+      if (input.wordCount !== undefined) update.word_count = input.wordCount;
       if (input.targetPublishDate !== undefined) update.scheduled_date = input.targetPublishDate;
 
       // Update metadata for all extended fields (company, sponsors, platforms, etc.)
@@ -221,7 +289,7 @@ export function useUpdateVideo() {
       update.metadata = newMeta;
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update(update)
         .eq("id", String(input.id));
       if (error) throw error;
@@ -235,7 +303,7 @@ export function useDeleteVideo() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: number | string) => {
-      const { error } = await supabase.from("video_queue").delete().eq("id", String(id));
+      const { error } = await supabase.from("content_pipeline").delete().eq("id", String(id));
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["video-queue", workspaceId] }),
@@ -248,7 +316,7 @@ export function useToggleChecklist() {
   return useMutation({
     mutationFn: async (args: { videoId: string | number; checklistId: number; completed: boolean }) => {
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(args.videoId))
         .single();
@@ -261,7 +329,7 @@ export function useToggleChecklist() {
       );
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update({ metadata: { ...meta, checklists: updated } } as any)
         .eq("id", String(args.videoId));
       if (error) throw error;
@@ -276,7 +344,7 @@ export function useAddChecklist() {
   return useMutation({
     mutationFn: async (args: { videoId: number | string; label: string }) => {
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(args.videoId))
         .single();
@@ -292,7 +360,7 @@ export function useAddChecklist() {
       };
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update({ metadata: { ...meta, checklists: [...checklists, newItem] } } as any)
         .eq("id", String(args.videoId));
       if (error) throw error;
@@ -307,7 +375,7 @@ export function useDeleteChecklist() {
   return useMutation({
     mutationFn: async (args: { videoId: string | number; checklistId: number }) => {
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(args.videoId))
         .single();
@@ -318,7 +386,7 @@ export function useDeleteChecklist() {
       const filtered = checklists.filter((c) => c.id !== args.checklistId);
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update({ metadata: { ...meta, checklists: filtered } } as any)
         .eq("id", String(args.videoId));
       if (error) throw error;

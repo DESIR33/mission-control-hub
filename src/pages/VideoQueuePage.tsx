@@ -110,6 +110,7 @@ export default function VideoQueuePage() {
   );
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteVideoId, setDeleteVideoId] = useState<number | string | null>(null);
   const [activeTab, setActiveTab] = useState<"queue" | "repurposing">("queue");
@@ -159,9 +160,11 @@ export default function VideoQueuePage() {
           statusFilter === "all" || video.status === statusFilter;
         const matchesPriority =
           priorityFilter === "all" || video.priority === priorityFilter;
-        return matchesSearch && matchesStatus && matchesPriority;
+        const matchesType =
+          typeFilter === "all" || (video as any).contentType === typeFilter;
+        return matchesSearch && matchesStatus && matchesPriority && matchesType;
       }),
-    [videos, searchQuery, statusFilter, priorityFilter]
+    [videos, searchQuery, statusFilter, priorityFilter, typeFilter]
   );
 
   const stats = useMemo(
@@ -302,6 +305,20 @@ export default function VideoQueuePage() {
               className="pl-9"
             />
           </div>
+
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger className="h-10 w-[165px] rounded-xl border-border bg-background text-sm">
+              <SelectValue placeholder="All types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All types</SelectItem>
+              <SelectItem value="video">Video</SelectItem>
+              <SelectItem value="medium_article">Medium Article</SelectItem>
+              <SelectItem value="linkedin_article">LinkedIn Article</SelectItem>
+              <SelectItem value="x_article">X Article</SelectItem>
+              <SelectItem value="newsletter_issue">Newsletter Issue</SelectItem>
+            </SelectContent>
+          </Select>
 
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="h-10 w-[165px] rounded-xl border-border bg-background text-sm">
