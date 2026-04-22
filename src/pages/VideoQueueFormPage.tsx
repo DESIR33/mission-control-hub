@@ -24,6 +24,8 @@ import {
   useCreateVideo,
   useUpdateVideo,
   useVideoQueueItem,
+  CONTENT_TYPE_META,
+  type ContentType,
   type VideoQueueItem,
 } from "@/hooks/use-video-queue";
 import { useCompanies } from "@/hooks/use-companies";
@@ -70,6 +72,7 @@ export default function VideoQueueFormPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [contentType, setContentType] = useState<ContentType>("video");
   const [status, setStatus] = useState<VideoQueueItem["status"]>("idea");
   const [priority, setPriority] = useState<VideoQueueItem["priority"]>("medium");
   const [targetPublishDate, setTargetPublishDate] = useState<Date | undefined>(
@@ -89,6 +92,7 @@ export default function VideoQueueFormPage() {
     if (existingVideo && isEditing) {
       setTitle(existingVideo.title);
       setDescription(existingVideo.description ?? "");
+      setContentType(existingVideo.contentType);
       setStatus(existingVideo.status);
       setPriority(existingVideo.priority);
       setTargetPublishDate(
@@ -153,6 +157,7 @@ export default function VideoQueueFormPage() {
           id: id!,
           title: title.trim(),
           description: description.trim() || null,
+          contentType,
           status,
           priority,
           targetPublishDate: dateStr,
@@ -206,6 +211,7 @@ export default function VideoQueueFormPage() {
         {
           title: title.trim(),
           description: description.trim() || undefined,
+          contentType,
           status,
           priority,
           targetPublishDate: dateStr,
@@ -321,6 +327,25 @@ export default function VideoQueueFormPage() {
           />
         </div>
 
+        {/* Content Type */}
+        <div>
+          <label className="mb-1.5 block text-sm font-medium text-foreground">
+            Content Type
+          </label>
+          <Select value={contentType} onValueChange={(v) => setContentType(v as ContentType)}>
+            <SelectTrigger className="w-full rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(CONTENT_TYPE_META) as ContentType[]).map((t) => (
+                <SelectItem key={t} value={t}>
+                  {CONTENT_TYPE_META[t].label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         {/* Status & Priority */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
@@ -334,7 +359,7 @@ export default function VideoQueueFormPage() {
               <SelectContent>
                 {statusOptions.map((s) => (
                   <SelectItem key={s} value={s}>
-                    <span className="capitalize">{s}</span>
+                    <span className="capitalize">{CONTENT_TYPE_META[contentType].stageLabels[s] ?? s}</span>
                   </SelectItem>
                 ))}
               </SelectContent>

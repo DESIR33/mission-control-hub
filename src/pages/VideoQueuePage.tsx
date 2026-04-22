@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Calendar,
@@ -15,7 +15,10 @@ import {
   Search,
   Trash2,
   Repeat2,
+  FileText,
+  Newspaper,
 } from "lucide-react";
+import { CONTENT_TYPE_META, type ContentType } from "@/hooks/use-video-queue";
 import { RepurposingQueue } from "@/components/content/RepurposingQueue";
 import { ContentCalendar } from "@/components/video-queue/ContentCalendar";
 import { format } from "date-fns";
@@ -94,6 +97,25 @@ const getPlatformIcon = (platform: string) => {
     default:
       return <Film className="h-3.5 w-3.5 text-muted-foreground" />;
   }
+};
+
+const contentTypeMeta: Record<ContentType, { Icon: React.ComponentType<{ className?: string }>; tone: string }> = {
+  video: { Icon: Film, tone: "bg-red-500/15 text-red-400 border-red-500/25" },
+  medium_article: { Icon: FileText, tone: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25" },
+  linkedin_article: { Icon: SiLinkedin, tone: "bg-blue-500/15 text-blue-400 border-blue-500/25" },
+  x_article: { Icon: SiX as React.ComponentType<{ className?: string }>, tone: "bg-slate-500/15 text-slate-300 border-slate-500/25" },
+  newsletter_issue: { Icon: Newspaper, tone: "bg-amber-500/15 text-amber-400 border-amber-500/25" },
+};
+
+const getContentTypeBadge = (type: ContentType) => {
+  const meta = contentTypeMeta[type] ?? contentTypeMeta.video;
+  const Icon = meta.Icon;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${meta.tone}`}>
+      <Icon className="h-3 w-3" />
+      {CONTENT_TYPE_META[type]?.short ?? "Content"}
+    </span>
+  );
 };
 
 const nameFromUser = (
@@ -213,10 +235,10 @@ export default function VideoQueuePage() {
             <Film className="h-5 w-5 text-foreground" />
             <div>
               <h1 className="text-2xl font-bold text-foreground">
-                Video Queue
+                Content Pipeline
               </h1>
               <p className="text-xs text-muted-foreground">
-                Manage ideas, production, and publishing in one workflow.
+                Videos, articles & newsletters — manage every format in one workflow.
               </p>
             </div>
           </div>
@@ -229,7 +251,7 @@ export default function VideoQueuePage() {
             <Button size="sm" asChild>
               <Link to="/content/create">
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
-                Add video
+                Add content
               </Link>
             </Button>
           </div>
@@ -436,6 +458,7 @@ export default function VideoQueuePage() {
                         <h2 className="truncate text-sm font-semibold text-foreground sm:text-base">
                           {video.title}
                         </h2>
+                        {getContentTypeBadge(video.contentType)}
                         <span
                           className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${priorityTone[video.priority]}`}
                         >
@@ -444,7 +467,7 @@ export default function VideoQueuePage() {
                         <span
                           className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${statusTone[video.status]}`}
                         >
-                          {video.status}
+                          {CONTENT_TYPE_META[video.contentType]?.stageLabels[video.status] ?? video.status}
                         </span>
                       </div>
 
@@ -562,10 +585,11 @@ export default function VideoQueuePage() {
                   className="flex flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted/20"
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {getContentTypeBadge(video.contentType)}
                     <span
                       className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${statusTone[video.status]}`}
                     >
-                      {video.status}
+                      {CONTENT_TYPE_META[video.contentType]?.stageLabels[video.status] ?? video.status}
                     </span>
                     <span
                       className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${priorityTone[video.priority]}`}
