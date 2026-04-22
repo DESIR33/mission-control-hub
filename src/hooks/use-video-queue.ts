@@ -77,6 +77,10 @@ export interface CreateVideoInput {
   description?: string;
   status?: VideoQueueItem["status"];
   priority?: VideoQueueItem["priority"];
+  contentType?: ContentType;
+  publishedUrl?: string | null;
+  bodyMarkdown?: string | null;
+  wordCount?: number | null;
   targetPublishDate?: string | null;
   platforms?: string[];
   isSponsored?: boolean;
@@ -97,6 +101,10 @@ export interface UpdateVideoInput {
   description?: string | null;
   status?: VideoQueueItem["status"];
   priority?: VideoQueueItem["priority"];
+  contentType?: ContentType;
+  publishedUrl?: string | null;
+  bodyMarkdown?: string | null;
+  wordCount?: number | null;
   targetPublishDate?: string | null;
   platforms?: string[];
   isSponsored?: boolean;
