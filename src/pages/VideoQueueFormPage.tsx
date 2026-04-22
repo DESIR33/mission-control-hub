@@ -353,6 +353,40 @@ export default function VideoQueueFormPage() {
           </Select>
         </div>
 
+        {/* Newsletter linking — only when content type is newsletter_issue */}
+        {contentType === "newsletter_issue" && (
+          <div className="rounded-xl border border-border p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium text-foreground">
+                Linked Newsletter Issue
+              </label>
+              {existingVideo?.source === "beehiiv" && (
+                <Badge variant="secondary" className="text-[10px]">Auto-synced from Beehiiv</Badge>
+              )}
+            </div>
+            <Select
+              value={newsletterIssueId || "none"}
+              onValueChange={(v) => setNewsletterIssueId(v === "none" ? "" : v)}
+            >
+              <SelectTrigger className="w-full rounded-xl">
+                <SelectValue placeholder="Pick an issue (or leave unlinked for a draft)" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None — manual draft</SelectItem>
+                {newsletterIssues.map((iss) => (
+                  <SelectItem key={iss.id} value={iss.id}>
+                    {iss.subject || iss.name || "Untitled issue"}
+                    {iss.publish_date ? ` · ${format(parseISO(iss.publish_date), "MMM d, yyyy")}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Beehiiv issues auto-create pipeline entries. Manually link an existing issue here, or leave blank for a brand-new draft you'll write outside Beehiiv.
+            </p>
+          </div>
+        )}
+
         {/* Status & Priority */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
