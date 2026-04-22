@@ -235,10 +235,10 @@ export default function VideoQueuePage() {
             <Film className="h-5 w-5 text-foreground" />
             <div>
               <h1 className="text-2xl font-bold text-foreground">
-                Video Queue
+                Content Pipeline
               </h1>
               <p className="text-xs text-muted-foreground">
-                Manage ideas, production, and publishing in one workflow.
+                Videos, articles & newsletters — manage every format in one workflow.
               </p>
             </div>
           </div>
