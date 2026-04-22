@@ -3,12 +3,57 @@ import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { getFreshness } from "@/config/data-freshness";
 
+export type ContentType =
+  | "video"
+  | "medium_article"
+  | "linkedin_article"
+  | "x_article"
+  | "newsletter_issue";
+
+export const CONTENT_TYPE_META: Record<
+  ContentType,
+  { label: string; short: string; stageLabels: Record<string, string> }
+> = {
+  video: {
+    label: "Video",
+    short: "Video",
+    stageLabels: { idea: "Idea", scripting: "Script", recording: "Film", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  medium_article: {
+    label: "Medium Article",
+    short: "Medium",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  linkedin_article: {
+    label: "LinkedIn Article",
+    short: "LinkedIn",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  x_article: {
+    label: "X Article",
+    short: "X",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Review", published: "Publish" },
+  },
+  newsletter_issue: {
+    label: "Newsletter Issue",
+    short: "Newsletter",
+    stageLabels: { idea: "Idea", scripting: "Outline", recording: "Draft", editing: "Edit", scheduled: "Scheduled", published: "Sent" },
+  },
+};
+
 export interface VideoQueueItem {
   id: string;
   title: string;
   description: string | null;
   status: "idea" | "scripting" | "recording" | "editing" | "scheduled" | "published";
   priority: "low" | "medium" | "high";
+  contentType: ContentType;
+  source: string;
+  publishedUrl: string | null;
+  bodyMarkdown: string | null;
+  wordCount: number | null;
+  newsletterIssueId: string | null;
+  externalId: string | null;
   targetPublishDate: string | null;
   platforms: string[];
   isSponsored: boolean;
