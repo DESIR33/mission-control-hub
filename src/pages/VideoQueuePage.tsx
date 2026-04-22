@@ -100,6 +100,25 @@ const getPlatformIcon = (platform: string) => {
   }
 };
 
+const contentTypeMeta: Record<ContentType, { Icon: React.ComponentType<{ className?: string }>; tone: string }> = {
+  video: { Icon: Film, tone: "bg-red-500/15 text-red-400 border-red-500/25" },
+  medium_article: { Icon: FileText, tone: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25" },
+  linkedin_article: { Icon: SiLinkedin, tone: "bg-blue-500/15 text-blue-400 border-blue-500/25" },
+  x_article: { Icon: SiX as React.ComponentType<{ className?: string }>, tone: "bg-slate-500/15 text-slate-300 border-slate-500/25" },
+  newsletter_issue: { Icon: Newspaper, tone: "bg-amber-500/15 text-amber-400 border-amber-500/25" },
+};
+
+const getContentTypeBadge = (type: ContentType) => {
+  const meta = contentTypeMeta[type] ?? contentTypeMeta.video;
+  const Icon = meta.Icon;
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${meta.tone}`}>
+      <Icon className="h-3 w-3" />
+      {CONTENT_TYPE_META[type]?.short ?? "Content"}
+    </span>
+  );
+};
+
 const nameFromUser = (
   person?: { firstName: string | null; lastName: string | null } | null
 ) => {
