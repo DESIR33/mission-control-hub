@@ -160,9 +160,11 @@ export default function VideoQueuePage() {
           statusFilter === "all" || video.status === statusFilter;
         const matchesPriority =
           priorityFilter === "all" || video.priority === priorityFilter;
-        return matchesSearch && matchesStatus && matchesPriority;
+        const matchesType =
+          typeFilter === "all" || (video as any).contentType === typeFilter;
+        return matchesSearch && matchesStatus && matchesPriority && matchesType;
       }),
-    [videos, searchQuery, statusFilter, priorityFilter]
+    [videos, searchQuery, statusFilter, priorityFilter, typeFilter]
   );
 
   const stats = useMemo(
