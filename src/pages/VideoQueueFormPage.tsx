@@ -157,6 +157,7 @@ export default function VideoQueueFormPage() {
           id: id!,
           title: title.trim(),
           description: description.trim() || null,
+          contentType,
           status,
           priority,
           targetPublishDate: dateStr,
@@ -210,6 +211,7 @@ export default function VideoQueueFormPage() {
         {
           title: title.trim(),
           description: description.trim() || undefined,
+          contentType,
           status,
           priority,
           targetPublishDate: dateStr,
