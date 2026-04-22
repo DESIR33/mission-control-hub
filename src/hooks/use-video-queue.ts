@@ -151,7 +151,7 @@ export function useVideoQueue() {
     queryKey: ["video-queue", workspaceId],
     queryFn: async (): Promise<VideoQueueItem[]> => {
       const { data, error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content")
         .eq("workspace_id", workspaceId!)
         .order("created_at", { ascending: false });
@@ -169,7 +169,7 @@ export function useVideoQueueItem(id: number | string | null) {
     queryKey: ["video-queue", workspaceId, id],
     queryFn: async (): Promise<VideoQueueItem | null> => {
       const { data, error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content")
         .eq("id", String(id))
         .single();
@@ -212,7 +212,7 @@ export function useCreateVideo() {
       metadata.scriptContent = input.scriptContent ?? null;
       if (input.productionCost != null) metadata.productionCost = input.productionCost;
 
-      const { error } = await supabase.from("video_queue").insert({
+      const { error } = await supabase.from("content_pipeline").insert({
         workspace_id: workspaceId,
         title: input.title,
         description: input.description ?? null,
@@ -234,7 +234,7 @@ export function useUpdateVideo() {
     mutationFn: async (input: UpdateVideoInput) => {
       // Fetch existing row to merge metadata
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(input.id))
         .single();
@@ -273,7 +273,7 @@ export function useUpdateVideo() {
       update.metadata = newMeta;
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update(update)
         .eq("id", String(input.id));
       if (error) throw error;
@@ -287,7 +287,7 @@ export function useDeleteVideo() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: number | string) => {
-      const { error } = await supabase.from("video_queue").delete().eq("id", String(id));
+      const { error } = await supabase.from("content_pipeline").delete().eq("id", String(id));
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["video-queue", workspaceId] }),
@@ -300,7 +300,7 @@ export function useToggleChecklist() {
   return useMutation({
     mutationFn: async (args: { videoId: string | number; checklistId: number; completed: boolean }) => {
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(args.videoId))
         .single();
@@ -313,7 +313,7 @@ export function useToggleChecklist() {
       );
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update({ metadata: { ...meta, checklists: updated } } as any)
         .eq("id", String(args.videoId));
       if (error) throw error;
@@ -328,7 +328,7 @@ export function useAddChecklist() {
   return useMutation({
     mutationFn: async (args: { videoId: number | string; label: string }) => {
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(args.videoId))
         .single();
@@ -344,7 +344,7 @@ export function useAddChecklist() {
       };
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update({ metadata: { ...meta, checklists: [...checklists, newItem] } } as any)
         .eq("id", String(args.videoId));
       if (error) throw error;
@@ -359,7 +359,7 @@ export function useDeleteChecklist() {
   return useMutation({
     mutationFn: async (args: { videoId: string | number; checklistId: number }) => {
       const { data: existing, error: fetchError } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .select("metadata")
         .eq("id", String(args.videoId))
         .single();
@@ -370,7 +370,7 @@ export function useDeleteChecklist() {
       const filtered = checklists.filter((c) => c.id !== args.checklistId);
 
       const { error } = await supabase
-        .from("video_queue")
+        .from("content_pipeline")
         .update({ metadata: { ...meta, checklists: filtered } } as any)
         .eq("id", String(args.videoId));
       if (error) throw error;
