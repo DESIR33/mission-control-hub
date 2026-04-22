@@ -15,7 +15,11 @@ import {
   Search,
   Trash2,
   Repeat2,
+  Mail,
+  FileText,
+  Newspaper,
 } from "lucide-react";
+import { CONTENT_TYPE_META, type ContentType } from "@/hooks/use-video-queue";
 import { RepurposingQueue } from "@/components/content/RepurposingQueue";
 import { ContentCalendar } from "@/components/video-queue/ContentCalendar";
 import { format } from "date-fns";
