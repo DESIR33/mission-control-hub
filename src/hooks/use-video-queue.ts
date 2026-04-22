@@ -160,7 +160,7 @@ export function useVideoQueue() {
     queryFn: async (): Promise<VideoQueueItem[]> => {
       const { data, error } = await supabase
         .from("content_pipeline")
-        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content")
+        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content, content_type, source, published_url, body_markdown, word_count, newsletter_issue_id, external_id")
         .eq("workspace_id", workspaceId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -178,7 +178,7 @@ export function useVideoQueueItem(id: number | string | null) {
     queryFn: async (): Promise<VideoQueueItem | null> => {
       const { data, error } = await supabase
         .from("content_pipeline")
-        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content")
+        .select("id, title, description, status, priority, scheduled_date, notes, metadata, created_by, created_at, updated_at, workspace_id, deal_id, youtube_video_id, script_content, content_type, source, published_url, body_markdown, word_count, newsletter_issue_id, external_id")
         .eq("id", String(id))
         .single();
       if (error) throw error;
