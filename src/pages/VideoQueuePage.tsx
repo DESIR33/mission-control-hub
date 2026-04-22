@@ -458,6 +458,7 @@ export default function VideoQueuePage() {
                         <h2 className="truncate text-sm font-semibold text-foreground sm:text-base">
                           {video.title}
                         </h2>
+                        {getContentTypeBadge(video.contentType)}
                         <span
                           className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${priorityTone[video.priority]}`}
                         >
@@ -466,7 +467,7 @@ export default function VideoQueuePage() {
                         <span
                           className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${statusTone[video.status]}`}
                         >
-                          {video.status}
+                          {CONTENT_TYPE_META[video.contentType]?.stageLabels[video.status] ?? video.status}
                         </span>
                       </div>
 
@@ -584,10 +585,11 @@ export default function VideoQueuePage() {
                   className="flex flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted/20"
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {getContentTypeBadge(video.contentType)}
                     <span
                       className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${statusTone[video.status]}`}
                     >
-                      {video.status}
+                      {CONTENT_TYPE_META[video.contentType]?.stageLabels[video.status] ?? video.status}
                     </span>
                     <span
                       className={`rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${priorityTone[video.priority]}`}
