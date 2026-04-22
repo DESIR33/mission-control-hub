@@ -315,7 +315,51 @@ export default function VideoQueuePage() {
       )}
 
       {activeTab === "queue" && <>
-      <div className="flex-shrink-0 border-b border-border bg-card px-4 py-3">
+      <div className="flex-shrink-0 border-b border-border bg-card px-4 py-3 space-y-3">
+        {/* Quick content-type chips */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {([
+            { value: "all", label: "All", Icon: LayoutGrid },
+            ...(Object.keys(CONTENT_TYPE_META) as ContentType[]).map((t) => ({
+              value: t as string,
+              label: CONTENT_TYPE_META[t].short,
+              Icon: contentTypeMeta[t].Icon,
+            })),
+          ] as Array<{ value: string; label: string; Icon: React.ComponentType<{ className?: string }> }>).map(
+            ({ value, label, Icon }) => {
+              const active = typeFilter === value;
+              const count =
+                value === "all"
+                  ? videos.length
+                  : videos.filter((v) => v.contentType === value).length;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setTypeFilter(value)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  <Icon className="h-3 w-3" />
+                  {label}
+                  <span
+                    className={cn(
+                      "ml-0.5 rounded-full px-1.5 text-[10px] tabular-nums",
+                      active ? "bg-primary/20 text-primary" : "bg-muted/60 text-muted-foreground"
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            }
+          )}
+        </div>
+
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
