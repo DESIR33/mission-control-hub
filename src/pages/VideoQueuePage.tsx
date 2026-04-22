@@ -251,7 +251,7 @@ export default function VideoQueuePage() {
             <Button size="sm" asChild>
               <Link to="/content/create">
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
-                Add video
+                Add content
               </Link>
             </Button>
           </div>
