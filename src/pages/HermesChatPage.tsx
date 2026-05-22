@@ -85,6 +85,39 @@ export default function HermesChatPage() {
     loadConversations();
   };
 
+  const fetchAssistantReply = useCallback(
+    async (convId: string, currentMessages: Msg[]) => {
+      const parseResult = RequestBodySchema.safeParse({ messages: currentMessages });
+      if (!parseResult.success) {
+        const issues = parseResult.error.issues.map((i) => i.message).join("; ");
+        throw new Error(`Validation failed: ${issues}`);
+      }
+
+      const { data, error: fnErr } = await supabase.functions.invoke("hermes-proxy", {
+        body: parseResult.data,
+      });
+      if (fnErr) throw fnErr;
+      if (data?.error) throw new Error(data.error);
+      if (typeof data?.reply !== "string") throw new Error("Invalid response");
+
+      const reply = data.reply;
+
+      await db.from("hermes_messages").insert({
+        conversation_id: convId,
+        user_id: user?.id,
+        role: "assistant",
+        content: reply,
+      });
+      await db
+        .from("hermes_conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", convId);
+
+      return reply;
+    },
+    [user]
+  );
+
   const handleSend = async (e: FormEvent) => {
     e.preventDefault();
     const text = input.trim();
@@ -98,7 +131,6 @@ export default function HermesChatPage() {
     setError(null);
 
     try {
-      // Ensure conversation exists
       let convId = conversationId;
       if (!convId) {
         const title = text.slice(0, 60);
@@ -112,7 +144,6 @@ export default function HermesChatPage() {
         setConversationId(convId);
       }
 
-      // Persist user message
       await db.from("hermes_messages").insert({
         conversation_id: convId,
         user_id: user.id,
@@ -120,36 +151,47 @@ export default function HermesChatPage() {
         content: text,
       });
 
-      // Validate outgoing payload
-      const parseResult = RequestBodySchema.safeParse({ messages: next });
-      if (!parseResult.success) {
-        const issues = parseResult.error.issues.map((i) => i.message).join("; ");
-        throw new Error(`Validation failed: ${issues}`);
+      const reply = await fetchAssistantReply(convId, next);
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      loadConversations();
+    } catch (err: any) {
+      setError(err?.message || "Request failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRetry = async () => {
+    if (!user || loading || messages.length === 1) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      let convId = conversationId;
+      const lastMsg = messages[messages.length - 1];
+
+      if (!convId) {
+        const title = lastMsg.content.slice(0, 60);
+        const { data: conv, error: convErr } = await db
+          .from("hermes_conversations")
+          .insert({ user_id: user.id, title })
+          .select("id")
+          .single();
+        if (convErr) throw convErr;
+        convId = conv.id;
+        setConversationId(convId);
       }
 
-      // Call proxy
-      const { data, error: fnErr } = await supabase.functions.invoke("hermes-proxy", {
-        body: parseResult.data,
-      });
-      if (fnErr) throw fnErr;
-      if (data?.error) throw new Error(data.error);
-      if (typeof data?.reply !== "string") throw new Error("Invalid response");
-
-      const reply = data.reply;
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-
-      // Persist assistant message + bump updated_at
+      // Re-persist last user message in case previous attempt failed before saving
       await db.from("hermes_messages").insert({
         conversation_id: convId,
         user_id: user.id,
-        role: "assistant",
-        content: reply,
+        role: "user",
+        content: lastMsg.content,
       });
-      await db
-        .from("hermes_conversations")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", convId);
 
+      const reply = await fetchAssistantReply(convId, messages);
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       loadConversations();
     } catch (err: any) {
       setError(err?.message || "Request failed");
