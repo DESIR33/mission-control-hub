@@ -145,7 +145,40 @@ Deno.serve(async (req) => {
     console.warn('[hermes-proxy] MCC deals error:', e?.message || e)
   }
 
-  const sections = [mccContext, contactFollowUps, openDeals].filter(Boolean)
+  // Revenue snapshot — totals by stage + next expected payment (RLS-scoped to caller)
+  let revenueSnapshot = ''
+  try {
+    const { data: stageTotals, error: stageErr } = await supabase
+      .from('deals')
+      .select('stage, value, expected_close_date')
+      .not('stage', 'in', '(closed_won,closed_lost)')
+      .is('deleted_at', null)
+
+    if (stageErr) {
+      console.warn('[hermes-proxy] MCC revenue query failed:', stageErr.message)
+    } else if (stageTotals && stageTotals.length > 0) {
+      const totalsByStage: Record<string, number> = {}
+      let nextDate: string | null = null
+      for (const d of stageTotals) {
+        if (d.value) {
+          totalsByStage[d.stage] = (totalsByStage[d.stage] || 0) + Number(d.value)
+        }
+        if (d.expected_close_date) {
+          if (!nextDate || d.expected_close_date < nextDate) nextDate = d.expected_close_date
+        }
+      }
+      const stageLines = Object.entries(totalsByStage)
+        .map(([stage, total]) => `- ${stage}: $${Math.round(total).toLocaleString()}`)
+        .join('\n')
+      const pipelineTotal = Object.values(totalsByStage).reduce((a, b) => a + b, 0)
+      const next = nextDate ? ` (next expected ${String(nextDate).slice(0, 10)})` : ''
+      revenueSnapshot = `Revenue pipeline: $${Math.round(pipelineTotal).toLocaleString()} across ${stageTotals.length} open deals${next}${stageLines ? '\n' + stageLines : ''}`
+    }
+  } catch (e: any) {
+    console.warn('[hermes-proxy] MCC revenue snapshot error:', e?.message || e)
+  }
+
+  const sections = [mccContext, contactFollowUps, openDeals, revenueSnapshot].filter(Boolean)
   let combined = sections.join('\n\n')
   if (combined.length > 4000) combined = combined.slice(0, 3997) + '...'
 
