@@ -58,6 +58,7 @@ const ExpenseTrackerPage = lazy(() => import("./pages/ExpenseTrackerPage"));
 const AddExpensePage = lazy(() => import("./pages/AddExpensePage"));
 const EditExpensePage = lazy(() => import("./pages/EditExpensePage"));
 const FinanceCommandCenterPage = lazy(() => import("./pages/FinanceCommandCenterPage"));
+const HermesChatPage = lazy(() => import("./pages/HermesChatPage"));
 const SubscriberProfilePage = lazy(() => import("./pages/SubscriberProfilePage"));
 const SubscriberGuidesPage = lazy(() => import("./pages/SubscriberGuidesPage"));
 const SubscriberSequencesPage = lazy(() => import("./pages/SubscriberSequencesPage"));
@@ -147,6 +148,7 @@ const App = () => (
             <Route path="/auth/youtube/callback" element={<LazyPage section="YouTube"><YouTubeCallbackPage /></LazyPage>} />
             <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route path="/" element={<LazyPage section="Dashboard"><Index /></LazyPage>} />
+              <Route path="/hermes" element={<LazyPage section="Hermes"><HermesChatPage /></LazyPage>} />
 
               {/* Content Pipeline */}
               <Route path="/content" element={<LazyPage section="Content"><ContentProjectsPage /></LazyPage>} />
