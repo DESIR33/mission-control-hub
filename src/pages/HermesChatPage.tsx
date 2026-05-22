@@ -289,7 +289,31 @@ export default function HermesChatPage() {
               </Card>
             </div>
           )}
-          {error && <div className="text-xs text-destructive text-center">{error}</div>}
+          {error && (
+            <div className="flex justify-start">
+              <Alert variant="destructive" className="max-w-[80%] rounded-2xl border-destructive/50">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle className="text-sm font-medium">Failed to get a response</AlertTitle>
+                <AlertDescription className="text-xs mt-1">
+                  {error}
+                </AlertDescription>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 text-xs h-7"
+                  onClick={handleRetry}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3 mr-1" />
+                  )}
+                  Retry
+                </Button>
+              </Alert>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSend} className="border-t border-border p-4 flex gap-2">
