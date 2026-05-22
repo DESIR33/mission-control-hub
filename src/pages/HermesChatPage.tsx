@@ -5,18 +5,43 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Send, Plus, MessageSquare, Trash2, Menu, AlertCircle, RefreshCw } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Loader2,
+  Send,
+  Plus,
+  MessageSquare,
+  Trash2,
+  Menu,
+  AlertCircle,
+  RefreshCw,
+  Settings,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { safeFormat } from "@/lib/date-utils";
+import { toast } from "sonner";
 import { z } from "zod";
 
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_MESSAGES_PER_REQUEST = 50;
+const MAX_SYSTEM_PROMPT_LENGTH = 4000;
+
+const DEFAULT_SYSTEM_PROMPT =
+  "You are Hermes, the Hustling Labs orchestrator. Be concise, direct, and action-oriented. Use plain text unless markdown clearly helps. Ask a clarifying question only when truly blocked.";
 
 const MessageSchema = z.object({
-  role: z.enum(["user", "assistant"]),
+  role: z.enum(["system", "user", "assistant"]),
   content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
 });
 
@@ -39,6 +64,10 @@ export default function HermesChatPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [systemPrompt, setSystemPrompt] = useState<string>(DEFAULT_SYSTEM_PROMPT);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [draftPrompt, setDraftPrompt] = useState<string>("");
+  const [savingPrompt, setSavingPrompt] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const loadConversations = useCallback(async () => {
@@ -51,9 +80,21 @@ export default function HermesChatPage() {
     setConversations(data || []);
   }, [user]);
 
+  const loadSettings = useCallback(async () => {
+    if (!user) return;
+    const { data } = await db
+      .from("hermes_settings")
+      .select("system_prompt")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    const prompt = data?.system_prompt?.trim() ? data.system_prompt : DEFAULT_SYSTEM_PROMPT;
+    setSystemPrompt(prompt);
+  }, [user]);
+
   useEffect(() => {
     loadConversations();
-  }, [loadConversations]);
+    loadSettings();
+  }, [loadConversations, loadSettings]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -85,9 +126,49 @@ export default function HermesChatPage() {
     loadConversations();
   };
 
+  const openSettings = () => {
+    setDraftPrompt(systemPrompt);
+    setSettingsOpen(true);
+  };
+
+  const saveSettings = async () => {
+    if (!user) return;
+    const trimmed = draftPrompt.trim();
+    if (trimmed.length > MAX_SYSTEM_PROMPT_LENGTH) {
+      toast.error(`System prompt must be ≤ ${MAX_SYSTEM_PROMPT_LENGTH} characters`);
+      return;
+    }
+    setSavingPrompt(true);
+    try {
+      const { error: upsertErr } = await db
+        .from("hermes_settings")
+        .upsert(
+          { user_id: user.id, system_prompt: trimmed },
+          { onConflict: "user_id" }
+        );
+      if (upsertErr) throw upsertErr;
+      setSystemPrompt(trimmed || DEFAULT_SYSTEM_PROMPT);
+      toast.success("System prompt saved");
+      setSettingsOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save");
+    } finally {
+      setSavingPrompt(false);
+    }
+  };
+
+  const resetPromptToDefault = () => {
+    setDraftPrompt(DEFAULT_SYSTEM_PROMPT);
+  };
+
   const fetchAssistantReply = useCallback(
     async (convId: string, currentMessages: Msg[]) => {
-      const parseResult = RequestBodySchema.safeParse({ messages: currentMessages });
+      const sysPrompt = systemPrompt.trim();
+      const payload = sysPrompt
+        ? [{ role: "system" as const, content: sysPrompt }, ...currentMessages]
+        : currentMessages;
+
+      const parseResult = RequestBodySchema.safeParse({ messages: payload });
       if (!parseResult.success) {
         const issues = parseResult.error.issues.map((i) => i.message).join("; ");
         throw new Error(`Validation failed: ${issues}`);
@@ -115,7 +196,7 @@ export default function HermesChatPage() {
 
       return reply;
     },
-    [user]
+    [user, systemPrompt]
   );
 
   const handleSend = async (e: FormEvent) => {
@@ -182,7 +263,6 @@ export default function HermesChatPage() {
         setConversationId(convId);
       }
 
-      // Re-persist last user message in case previous attempt failed before saving
       await db.from("hermes_messages").insert({
         conversation_id: convId,
         user_id: user.id,
@@ -260,6 +340,58 @@ export default function HermesChatPage() {
             <h1 className="text-lg font-semibold">Hermes</h1>
             <p className="text-xs text-muted-foreground">hustling-labs-orchestrator</p>
           </div>
+          <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+            <DialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={openSettings}
+                title="System prompt"
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>System prompt</DialogTitle>
+                <DialogDescription>
+                  Defines Hermes' operating style. Applied to every chat — new and existing.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                <Textarea
+                  value={draftPrompt}
+                  onChange={(e) => setDraftPrompt(e.target.value)}
+                  placeholder="e.g. You are Hermes, the Hustling Labs orchestrator..."
+                  rows={10}
+                  maxLength={MAX_SYSTEM_PROMPT_LENGTH}
+                  className="font-mono text-xs"
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={resetPromptToDefault}
+                    className="underline hover:text-foreground"
+                  >
+                    Reset to default
+                  </button>
+                  <span>
+                    {draftPrompt.length} / {MAX_SYSTEM_PROMPT_LENGTH}
+                  </span>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setSettingsOpen(false)} disabled={savingPrompt}>
+                  Cancel
+                </Button>
+                <Button onClick={saveSettings} disabled={savingPrompt}>
+                  {savingPrompt && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Save
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 md:px-6 py-4 space-y-3">
