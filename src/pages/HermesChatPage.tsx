@@ -267,7 +267,9 @@ export default function HermesChatPage() {
 
     const userMsg: Msg = { role: "user", content: text };
     const next = [...messages, userMsg];
-    setMessages(next);
+    const assistantPlaceholder: Msg = { role: "assistant", content: "" };
+    const assistantIndex = next.length;
+    setMessages([...next, assistantPlaceholder]);
     setInput("");
     setLoading(true);
     setError(null);
@@ -293,10 +295,10 @@ export default function HermesChatPage() {
         content: text,
       });
 
-      const reply = await fetchAssistantReply(convId, next);
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      await fetchAssistantReply(convId, next, assistantIndex);
       loadConversations();
     } catch (err: any) {
+      setMessages((prev) => prev.slice(0, assistantIndex));
       setError(err?.message || "Request failed");
     } finally {
       setLoading(false);
@@ -308,9 +310,13 @@ export default function HermesChatPage() {
     setLoading(true);
     setError(null);
 
+    const lastMsg = messages[messages.length - 1];
+    const assistantPlaceholder: Msg = { role: "assistant", content: "" };
+    const assistantIndex = messages.length;
+    setMessages((prev) => [...prev, assistantPlaceholder]);
+
     try {
       let convId = conversationId;
-      const lastMsg = messages[messages.length - 1];
 
       if (!convId) {
         const title = lastMsg.content.slice(0, 60);
@@ -331,15 +337,16 @@ export default function HermesChatPage() {
         content: lastMsg.content,
       });
 
-      const reply = await fetchAssistantReply(convId, messages);
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      await fetchAssistantReply(convId, messages, assistantIndex);
       loadConversations();
     } catch (err: any) {
+      setMessages((prev) => prev.slice(0, assistantIndex));
       setError(err?.message || "Request failed");
     } finally {
       setLoading(false);
     }
   };
+
 
   const sidebar = (
     <div className="flex flex-col h-full bg-muted/20 border-r border-border w-64">
