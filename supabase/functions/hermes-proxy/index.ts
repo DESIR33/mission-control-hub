@@ -1,16 +1,11 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { z }  from 'npm:zod@3'
+import { z } from 'npm:zod@3'
 
-const MAX_MESSAGE_LENGTH = 4000
-const MAX_MESSAGES_PER_REQUEST = 50
-
-const MessageSchema = z.object({
-  role: z.enum(['user', 'assistant', 'system']),
-  content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
-})
+const MAX_INPUT_LENGTH = 8000
 
 const RequestBodySchema = z.object({
-  messages: z.array(MessageSchema).min(1).max(MAX_MESSAGES_PER_REQUEST),
+  input: z.string().min(1).max(MAX_INPUT_LENGTH),
+  conversation: z.string().min(1).max(200),
 })
 
 const corsHeaders = {
@@ -62,9 +57,9 @@ Deno.serve(async (req) => {
   if (!parsed.success) {
     return json({ error: 'Invalid request body', details: parsed.error.issues.map((i: any) => i.message) }, 400)
   }
-  const { messages } = parsed.data
+  const { input, conversation } = parsed.data
 
-  const url = `${HERMES_BASE_URL.replace(/\/$/, '')}/v1/chat/completions`
+  const url = `${HERMES_BASE_URL.replace(/\/$/, '')}/v1/responses`
   let upstream: Response
   try {
     upstream = await fetch(url, {
@@ -75,7 +70,9 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         model: 'hustling-labs-orchestrator',
-        messages,
+        input,
+        conversation,
+        store: true,
         stream: true,
       }),
     })
