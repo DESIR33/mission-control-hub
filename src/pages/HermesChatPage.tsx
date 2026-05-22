@@ -25,6 +25,10 @@ import {
   AlertCircle,
   RefreshCw,
   Settings,
+  Wrench,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -33,32 +37,44 @@ import { safeFormat } from "@/lib/date-utils";
 import { toast } from "sonner";
 import { z } from "zod";
 
-const MAX_MESSAGE_LENGTH = 4000;
-const MAX_MESSAGES_PER_REQUEST = 50;
+const MAX_INPUT_LENGTH = 8000;
 const MAX_SYSTEM_PROMPT_LENGTH = 4000;
 
 const DEFAULT_SYSTEM_PROMPT =
   "You are Hermes, the Hustling Labs orchestrator. Be concise, direct, and action-oriented. Use plain text unless markdown clearly helps. Ask a clarifying question only when truly blocked.";
 
-const MessageSchema = z.object({
-  role: z.enum(["system", "user", "assistant"]),
-  content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
-});
-
 const RequestBodySchema = z.object({
-  messages: z.array(MessageSchema).min(1).max(MAX_MESSAGES_PER_REQUEST),
+  input: z.string().min(1).max(MAX_INPUT_LENGTH),
+  conversation: z.string().min(1),
 });
 
-type Msg = { role: "user" | "assistant"; content: string };
+type ToolCall = {
+  call_id: string;
+  name: string;
+  argsRaw: string;
+  argsParsed: any | null;
+  status: "running" | "done";
+  outputRaw: string | null;
+  outputParsed: any | null;
+  exitCode: number | null;
+};
+
+type Msg =
+  | { role: "user"; content: string }
+  | { role: "assistant"; content: string; tools: ToolCall[] };
+
 type Conversation = { id: string; title: string; updated_at: string };
 
 const db = supabase as any;
+
+const newHermesConvId = () => crypto.randomUUID();
 
 export default function HermesChatPage() {
   const { user } = useAuth();
   const isMobile = useIsMobile();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [hermesConvId, setHermesConvId] = useState<string>(() => newHermesConvId());
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -102,6 +118,7 @@ export default function HermesChatPage() {
 
   const openConversation = async (id: string) => {
     setConversationId(id);
+    setHermesConvId(newHermesConvId());
     setError(null);
     setSheetOpen(false);
     const { data } = await db
@@ -109,11 +126,17 @@ export default function HermesChatPage() {
       .select("role, content")
       .eq("conversation_id", id)
       .order("created_at", { ascending: true });
-    setMessages((data as Msg[]) || []);
+    const hydrated: Msg[] = ((data as any[]) || []).map((m) =>
+      m.role === "assistant"
+        ? { role: "assistant", content: m.content, tools: [] }
+        : { role: "user", content: m.content }
+    );
+    setMessages(hydrated);
   };
 
   const newConversation = () => {
     setConversationId(null);
+    setHermesConvId(newHermesConvId());
     setMessages([]);
     setError(null);
     setSheetOpen(false);
@@ -161,14 +184,27 @@ export default function HermesChatPage() {
     setDraftPrompt(DEFAULT_SYSTEM_PROMPT);
   };
 
-  const fetchAssistantReply = useCallback(
-    async (convId: string, currentMessages: Msg[], assistantIndex: number) => {
-      const sysPrompt = systemPrompt.trim();
-      const payload = sysPrompt
-        ? [{ role: "system" as const, content: sysPrompt }, ...currentMessages]
-        : currentMessages;
+  // Update an assistant message at index using updater (no-op if not assistant)
+  const updateAssistant = (idx: number, fn: (m: Extract<Msg, { role: "assistant" }>) => Extract<Msg, { role: "assistant" }>) => {
+    setMessages((prev) => {
+      const copy = prev.slice();
+      const cur = copy[idx];
+      if (cur && cur.role === "assistant") copy[idx] = fn(cur);
+      return copy;
+    });
+  };
 
-      const parseResult = RequestBodySchema.safeParse({ messages: payload });
+  const fetchAssistantReply = useCallback(
+    async (convId: string, inputText: string, assistantIndex: number) => {
+      const sysPrompt = systemPrompt.trim();
+      // Responses API takes a single input string. Prepend system prompt inline
+      // so it always applies (server context handles multi-turn).
+      const finalInput = sysPrompt ? `${sysPrompt}\n\n${inputText}` : inputText;
+
+      const parseResult = RequestBodySchema.safeParse({
+        input: finalInput,
+        conversation: hermesConvId,
+      });
       if (!parseResult.success) {
         const issues = parseResult.error.issues.map((i) => i.message).join("; ");
         throw new Error(`Validation failed: ${issues}`);
@@ -204,6 +240,78 @@ export default function HermesChatPage() {
       let buffer = "";
       let reply = "";
 
+      const handleEvent = (evt: any) => {
+        const type = evt?.type;
+        if (!type) return;
+        if (type === "response.created") {
+          // debug only
+          return;
+        }
+        if (type === "response.output_item.added" && evt?.item?.type === "function_call") {
+          const item = evt.item;
+          let argsParsed: any = null;
+          try {
+            argsParsed = item.arguments ? JSON.parse(item.arguments) : null;
+          } catch {
+            argsParsed = null;
+          }
+          const tc: ToolCall = {
+            call_id: item.call_id,
+            name: item.name || "tool",
+            argsRaw: item.arguments || "",
+            argsParsed,
+            status: "running",
+            outputRaw: null,
+            outputParsed: null,
+            exitCode: null,
+          };
+          updateAssistant(assistantIndex, (m) => ({ ...m, tools: [...m.tools, tc] }));
+          return;
+        }
+        if (type === "response.output_item.done" && evt?.item?.type === "function_call_output") {
+          const item = evt.item;
+          const rawText: string | null =
+            (Array.isArray(item.output) && item.output[0]?.text) || null;
+          let parsed: any = null;
+          let exitCode: number | null = null;
+          if (rawText) {
+            try {
+              parsed = JSON.parse(rawText);
+              if (parsed && typeof parsed.exit_code === "number") exitCode = parsed.exit_code;
+            } catch {
+              parsed = null;
+            }
+          }
+          updateAssistant(assistantIndex, (m) => ({
+            ...m,
+            tools: m.tools.map((t) =>
+              t.call_id === item.call_id
+                ? {
+                    ...t,
+                    status: "done",
+                    outputRaw: rawText,
+                    outputParsed: parsed,
+                    exitCode,
+                  }
+                : t
+            ),
+          }));
+          return;
+        }
+        if (type === "response.output_text.delta") {
+          const delta = evt?.delta;
+          if (typeof delta === "string" && delta.length > 0) {
+            reply += delta;
+            updateAssistant(assistantIndex, (m) => ({ ...m, content: reply }));
+          }
+          return;
+        }
+        if (type === "response.completed") {
+          return;
+        }
+        // ignore everything else
+      };
+
       const flushLine = (line: string) => {
         const trimmed = line.trim();
         if (!trimmed.startsWith("data:")) return;
@@ -212,17 +320,7 @@ export default function HermesChatPage() {
         if (payloadStr === "[DONE]") return;
         try {
           const parsed = JSON.parse(payloadStr);
-          const delta = parsed?.choices?.[0]?.delta?.content;
-          if (typeof delta === "string" && delta.length > 0) {
-            reply += delta;
-            setMessages((prev) => {
-              const copy = prev.slice();
-              if (copy[assistantIndex]) {
-                copy[assistantIndex] = { role: "assistant", content: reply };
-              }
-              return copy;
-            });
-          }
+          handleEvent(parsed);
         } catch {
           /* ignore non-JSON keepalives */
         }
@@ -241,24 +339,24 @@ export default function HermesChatPage() {
       }
       if (buffer.length > 0) flushLine(buffer);
 
-      if (!reply) throw new Error("Empty reply");
-
-      await db.from("hermes_messages").insert({
-        conversation_id: convId,
-        user_id: user?.id,
-        role: "assistant",
-        content: reply,
-      });
-      await db
-        .from("hermes_conversations")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", convId);
+      // Persist final text reply (tools intentionally not persisted)
+      if (reply) {
+        await db.from("hermes_messages").insert({
+          conversation_id: convId,
+          user_id: user?.id,
+          role: "assistant",
+          content: reply,
+        });
+        await db
+          .from("hermes_conversations")
+          .update({ updated_at: new Date().toISOString() })
+          .eq("id", convId);
+      }
 
       return reply;
     },
-    [user, systemPrompt]
+    [user, systemPrompt, hermesConvId]
   );
-
 
   const handleSend = async (e: FormEvent) => {
     e.preventDefault();
@@ -266,10 +364,9 @@ export default function HermesChatPage() {
     if (!text || loading || !user) return;
 
     const userMsg: Msg = { role: "user", content: text };
-    const next = [...messages, userMsg];
-    const assistantPlaceholder: Msg = { role: "assistant", content: "" };
-    const assistantIndex = next.length;
-    setMessages([...next, assistantPlaceholder]);
+    const assistantPlaceholder: Msg = { role: "assistant", content: "", tools: [] };
+    const assistantIndex = messages.length + 1;
+    setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
     setInput("");
     setLoading(true);
     setError(null);
@@ -295,7 +392,7 @@ export default function HermesChatPage() {
         content: text,
       });
 
-      await fetchAssistantReply(convId, next, assistantIndex);
+      await fetchAssistantReply(convId, text, assistantIndex);
       loadConversations();
     } catch (err: any) {
       setMessages((prev) => prev.slice(0, assistantIndex));
@@ -307,19 +404,21 @@ export default function HermesChatPage() {
 
   const handleRetry = async () => {
     if (!user || loading || !messages.length) return;
+    // Find the last user message
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (!lastUser) return;
+    const text = lastUser.content;
     setLoading(true);
     setError(null);
 
-    const lastMsg = messages[messages.length - 1];
-    const assistantPlaceholder: Msg = { role: "assistant", content: "" };
+    const assistantPlaceholder: Msg = { role: "assistant", content: "", tools: [] };
     const assistantIndex = messages.length;
     setMessages((prev) => [...prev, assistantPlaceholder]);
 
     try {
       let convId = conversationId;
-
       if (!convId) {
-        const title = lastMsg.content.slice(0, 60);
+        const title = text.slice(0, 60);
         const { data: conv, error: convErr } = await db
           .from("hermes_conversations")
           .insert({ user_id: user.id, title })
@@ -330,14 +429,7 @@ export default function HermesChatPage() {
         setConversationId(convId);
       }
 
-      await db.from("hermes_messages").insert({
-        conversation_id: convId,
-        user_id: user.id,
-        role: "user",
-        content: lastMsg.content,
-      });
-
-      await fetchAssistantReply(convId, messages, assistantIndex);
+      await fetchAssistantReply(convId, text, assistantIndex);
       loadConversations();
     } catch (err: any) {
       setMessages((prev) => prev.slice(0, assistantIndex));
@@ -346,7 +438,6 @@ export default function HermesChatPage() {
       setLoading(false);
     }
   };
-
 
   const sidebar = (
     <div className="flex flex-col h-full bg-muted/20 border-r border-border w-64">
@@ -469,26 +560,33 @@ export default function HermesChatPage() {
             </div>
           )}
           {messages.map((m, i) => {
-            const isEmptyAssistant = m.role === "assistant" && m.content.length === 0;
+            if (m.role === "user") {
+              return (
+                <div key={i} className="flex justify-end">
+                  <Card className="max-w-[80%] px-4 py-2.5 text-sm whitespace-pre-wrap rounded-2xl bg-primary text-primary-foreground border-primary">
+                    {m.content}
+                  </Card>
+                </div>
+              );
+            }
+            const isEmpty = m.content.length === 0 && m.tools.length === 0;
             return (
-              <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                <Card
-                  className={cn(
-                    "max-w-[80%] px-4 py-2.5 text-sm whitespace-pre-wrap rounded-2xl",
-                    m.role === "user"
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-muted"
-                  )}
-                >
-                  {isEmptyAssistant ? (
-                    <span className="inline-flex items-center gap-2 text-muted-foreground">
+              <div key={i} className="flex justify-start">
+                <div className="max-w-[80%] w-full space-y-2">
+                  {m.tools.map((t) => (
+                    <ToolCard key={t.call_id} tool={t} />
+                  ))}
+                  {isEmpty ? (
+                    <Card className="px-4 py-2.5 text-sm rounded-2xl bg-muted inline-flex items-center gap-2 text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span className="text-xs">working…</span>
-                    </span>
-                  ) : (
-                    m.content
-                  )}
-                </Card>
+                    </Card>
+                  ) : m.content.length > 0 ? (
+                    <Card className="px-4 py-2.5 text-sm whitespace-pre-wrap rounded-2xl bg-muted">
+                      {m.content}
+                    </Card>
+                  ) : null}
+                </div>
               </div>
             );
           })}
@@ -534,5 +632,100 @@ export default function HermesChatPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+function ToolCard({ tool }: { tool: ToolCall }) {
+  const [open, setOpen] = useState(false);
+
+  // Prefer a friendly arg summary (e.g. terminal command), fall back to JSON
+  const argSummary = (() => {
+    const a = tool.argsParsed;
+    if (a && typeof a === "object") {
+      if (typeof a.command === "string") return a.command;
+      if (typeof a.query === "string") return a.query;
+      if (typeof a.path === "string") return a.path;
+      try {
+        return JSON.stringify(a);
+      } catch {
+        return tool.argsRaw;
+      }
+    }
+    return tool.argsRaw || "";
+  })();
+
+  const outputText = (() => {
+    const o = tool.outputParsed;
+    if (o && typeof o === "object" && typeof o.output === "string") return o.output;
+    if (tool.outputRaw) return tool.outputRaw;
+    return "";
+  })();
+
+  const truncated =
+    outputText.length > 1200 ? outputText.slice(0, 1200) + "\n…(truncated)" : outputText;
+
+  return (
+    <Card className="rounded-xl border-border bg-muted/40 text-xs overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-muted/60 transition-colors"
+      >
+        {tool.status === "running" ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" />
+        ) : tool.exitCode === 0 || tool.exitCode === null ? (
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+        ) : (
+          <AlertCircle className="h-3.5 w-3.5 text-destructive shrink-0" />
+        )}
+        <Wrench className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+        <span className="font-mono font-medium shrink-0">{tool.name}</span>
+        {argSummary && (
+          <span className="font-mono text-muted-foreground truncate flex-1 min-w-0">
+            {argSummary}
+          </span>
+        )}
+        {tool.status === "done" && tool.exitCode !== null && (
+          <span
+            className={cn(
+              "font-mono text-[10px] px-1.5 py-0.5 rounded shrink-0",
+              tool.exitCode === 0
+                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                : "bg-destructive/10 text-destructive"
+            )}
+          >
+            exit {tool.exitCode}
+          </span>
+        )}
+        {tool.status === "done" &&
+          (open ? (
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          ))}
+      </button>
+      {open && tool.status === "done" && (
+        <div className="border-t border-border bg-background/40 px-3 py-2 space-y-2">
+          {tool.argsRaw && (
+            <div>
+              <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
+                Arguments
+              </div>
+              <pre className="font-mono text-[11px] whitespace-pre-wrap break-all">
+                {tool.argsParsed ? JSON.stringify(tool.argsParsed, null, 2) : tool.argsRaw}
+              </pre>
+            </div>
+          )}
+          <div>
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">
+              Output
+            </div>
+            <pre className="font-mono text-[11px] whitespace-pre-wrap break-all max-h-80 overflow-y-auto">
+              {truncated || "(no output)"}
+            </pre>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
