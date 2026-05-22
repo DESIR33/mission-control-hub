@@ -162,7 +162,7 @@ export default function HermesChatPage() {
   };
 
   const handleRetry = async () => {
-    if (!user || loading || messages.length === 1) return;
+    if (!user || loading || !messages.length) return;
     setLoading(true);
     setError(null);
 
