@@ -119,9 +119,16 @@ export default function HermesChatPage() {
         content: text,
       });
 
+      // Validate outgoing payload
+      const parseResult = RequestBodySchema.safeParse({ messages: next });
+      if (!parseResult.success) {
+        const issues = parseResult.error.issues.map((i) => i.message).join("; ");
+        throw new Error(`Validation failed: ${issues}`);
+      }
+
       // Call proxy
       const { data, error: fnErr } = await supabase.functions.invoke("hermes-proxy", {
-        body: { messages: next },
+        body: parseResult.data,
       });
       if (fnErr) throw fnErr;
       if (data?.error) throw new Error(data.error);
