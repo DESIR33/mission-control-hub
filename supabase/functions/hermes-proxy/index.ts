@@ -76,28 +76,24 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model: 'hustling-labs-orchestrator',
         messages,
-        stream: false,
+        stream: true,
       }),
     })
   } catch (_e) {
     return json({ error: 'Agent unreachable', status: 502 }, 502)
   }
 
-  if (!upstream.ok) {
+  if (!upstream.ok || !upstream.body) {
     return json({ error: 'Agent error', status: upstream.status }, 502)
   }
 
-  let data: any
-  try {
-    data = await upstream.json()
-  } catch {
-    return json({ error: 'Invalid agent response', status: 502 }, 502)
-  }
-
-  const reply = data?.choices?.[0]?.message?.content
-  if (typeof reply !== 'string') {
-    return json({ error: 'Missing reply', status: 502 }, 502)
-  }
-
-  return json({ reply })
+  return new Response(upstream.body, {
+    status: 200,
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    },
+  })
 })
