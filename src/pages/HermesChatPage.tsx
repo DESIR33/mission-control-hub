@@ -162,7 +162,7 @@ export default function HermesChatPage() {
   };
 
   const fetchAssistantReply = useCallback(
-    async (convId: string, currentMessages: Msg[]) => {
+    async (convId: string, currentMessages: Msg[], assistantIndex: number) => {
       const sysPrompt = systemPrompt.trim();
       const payload = sysPrompt
         ? [{ role: "system" as const, content: sysPrompt }, ...currentMessages]
@@ -174,14 +174,74 @@ export default function HermesChatPage() {
         throw new Error(`Validation failed: ${issues}`);
       }
 
-      const { data, error: fnErr } = await supabase.functions.invoke("hermes-proxy", {
-        body: parseResult.data,
-      });
-      if (fnErr) throw fnErr;
-      if (data?.error) throw new Error(data.error);
-      if (typeof data?.reply !== "string") throw new Error("Invalid response");
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Not authenticated");
 
-      const reply = data.reply;
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
+      const res = await fetch(`${supabaseUrl}/functions/v1/hermes-proxy`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(parseResult.data),
+      });
+
+      if (!res.ok || !res.body) {
+        let msg = `Request failed (${res.status})`;
+        try {
+          const j = await res.json();
+          if (j?.error) msg = j.error;
+        } catch {
+          /* ignore */
+        }
+        throw new Error(msg);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let reply = "";
+
+      const flushLine = (line: string) => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) return;
+        const payloadStr = trimmed.slice(5).trim();
+        if (!payloadStr) return;
+        if (payloadStr === "[DONE]") return;
+        try {
+          const parsed = JSON.parse(payloadStr);
+          const delta = parsed?.choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta.length > 0) {
+            reply += delta;
+            setMessages((prev) => {
+              const copy = prev.slice();
+              if (copy[assistantIndex]) {
+                copy[assistantIndex] = { role: "assistant", content: reply };
+              }
+              return copy;
+            });
+          }
+        } catch {
+          /* ignore non-JSON keepalives */
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let nlIdx;
+        while ((nlIdx = buffer.indexOf("\n")) !== -1) {
+          const line = buffer.slice(0, nlIdx);
+          buffer = buffer.slice(nlIdx + 1);
+          flushLine(line);
+        }
+      }
+      if (buffer.length > 0) flushLine(buffer);
+
+      if (!reply) throw new Error("Empty reply");
 
       await db.from("hermes_messages").insert({
         conversation_id: convId,
@@ -198,6 +258,7 @@ export default function HermesChatPage() {
     },
     [user, systemPrompt]
   );
+
 
   const handleSend = async (e: FormEvent) => {
     e.preventDefault();
