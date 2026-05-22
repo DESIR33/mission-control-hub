@@ -1,4 +1,17 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { z }  from 'npm:zod@3'
+
+const MAX_MESSAGE_LENGTH = 400 0
+const MAX_MESSAGES_PER_REQUEST = 50
+
+const MessageSchema = z.object({
+  role: z.enum(['user', 'assistant', 'system']),
+  content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
+})
+
+const RequestBodySchema = z.object({
+  messages: z.array(MessageSchema).min(1).max(MAX_MESSAGES_PER_REQUEST),
+})
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
