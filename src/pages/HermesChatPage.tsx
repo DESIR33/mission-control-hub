@@ -4,7 +4,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Loader2, Send, Plus, MessageSquare, Trash2, Menu } from "lucide-react";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Loader2, Send, Plus, MessageSquare, Trash2, Menu, AlertCircle, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -84,6 +85,39 @@ export default function HermesChatPage() {
     loadConversations();
   };
 
+  const fetchAssistantReply = useCallback(
+    async (convId: string, currentMessages: Msg[]) => {
+      const parseResult = RequestBodySchema.safeParse({ messages: currentMessages });
+      if (!parseResult.success) {
+        const issues = parseResult.error.issues.map((i) => i.message).join("; ");
+        throw new Error(`Validation failed: ${issues}`);
+      }
+
+      const { data, error: fnErr } = await supabase.functions.invoke("hermes-proxy", {
+        body: parseResult.data,
+      });
+      if (fnErr) throw fnErr;
+      if (data?.error) throw new Error(data.error);
+      if (typeof data?.reply !== "string") throw new Error("Invalid response");
+
+      const reply = data.reply;
+
+      await db.from("hermes_messages").insert({
+        conversation_id: convId,
+        user_id: user?.id,
+        role: "assistant",
+        content: reply,
+      });
+      await db
+        .from("hermes_conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", convId);
+
+      return reply;
+    },
+    [user]
+  );
+
   const handleSend = async (e: FormEvent) => {
     e.preventDefault();
     const text = input.trim();
@@ -97,7 +131,6 @@ export default function HermesChatPage() {
     setError(null);
 
     try {
-      // Ensure conversation exists
       let convId = conversationId;
       if (!convId) {
         const title = text.slice(0, 60);
@@ -111,7 +144,6 @@ export default function HermesChatPage() {
         setConversationId(convId);
       }
 
-      // Persist user message
       await db.from("hermes_messages").insert({
         conversation_id: convId,
         user_id: user.id,
@@ -119,36 +151,47 @@ export default function HermesChatPage() {
         content: text,
       });
 
-      // Validate outgoing payload
-      const parseResult = RequestBodySchema.safeParse({ messages: next });
-      if (!parseResult.success) {
-        const issues = parseResult.error.issues.map((i) => i.message).join("; ");
-        throw new Error(`Validation failed: ${issues}`);
+      const reply = await fetchAssistantReply(convId, next);
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+      loadConversations();
+    } catch (err: any) {
+      setError(err?.message || "Request failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRetry = async () => {
+    if (!user || loading || !messages.length) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      let convId = conversationId;
+      const lastMsg = messages[messages.length - 1];
+
+      if (!convId) {
+        const title = lastMsg.content.slice(0, 60);
+        const { data: conv, error: convErr } = await db
+          .from("hermes_conversations")
+          .insert({ user_id: user.id, title })
+          .select("id")
+          .single();
+        if (convErr) throw convErr;
+        convId = conv.id;
+        setConversationId(convId);
       }
 
-      // Call proxy
-      const { data, error: fnErr } = await supabase.functions.invoke("hermes-proxy", {
-        body: parseResult.data,
-      });
-      if (fnErr) throw fnErr;
-      if (data?.error) throw new Error(data.error);
-      if (typeof data?.reply !== "string") throw new Error("Invalid response");
-
-      const reply = data.reply;
-      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
-
-      // Persist assistant message + bump updated_at
+      // Re-persist last user message in case previous attempt failed before saving
       await db.from("hermes_messages").insert({
         conversation_id: convId,
         user_id: user.id,
-        role: "assistant",
-        content: reply,
+        role: "user",
+        content: lastMsg.content,
       });
-      await db
-        .from("hermes_conversations")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", convId);
 
+      const reply = await fetchAssistantReply(convId, messages);
+      setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
       loadConversations();
     } catch (err: any) {
       setError(err?.message || "Request failed");
@@ -246,7 +289,31 @@ export default function HermesChatPage() {
               </Card>
             </div>
           )}
-          {error && <div className="text-xs text-destructive text-center">{error}</div>}
+          {error && (
+            <div className="flex justify-start">
+              <Alert variant="destructive" className="max-w-[80%] rounded-2xl border-destructive/50">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle className="text-sm font-medium">Failed to get a response</AlertTitle>
+                <AlertDescription className="text-xs mt-1">
+                  {error}
+                </AlertDescription>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 text-xs h-7"
+                  onClick={handleRetry}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3 mr-1" />
+                  )}
+                  Retry
+                </Button>
+              </Alert>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSend} className="border-t border-border p-4 flex gap-2">
