@@ -1,4 +1,17 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { z }  from 'npm:zod@3'
+
+const MAX_MESSAGE_LENGTH = 4000
+const MAX_MESSAGES_PER_REQUEST = 50
+
+const MessageSchema = z.object({
+  role: z.enum(['user', 'assistant', 'system']),
+  content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
+})
+
+const RequestBodySchema = z.object({
+  messages: z.array(MessageSchema).min(1).max(MAX_MESSAGES_PER_REQUEST),
+})
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -45,15 +58,11 @@ Deno.serve(async (req) => {
     return json({ error: 'Invalid JSON' }, 400)
   }
 
-  const messages = body?.messages
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return json({ error: 'messages array required' }, 400)
+  const parsed = RequestBodySchema.safeParse(body)
+  if (!parsed.success) {
+    return json({ error: 'Invalid request body', details: parsed.error.issues.map((i: any) => i.message) }, 400)
   }
-  for (const m of messages) {
-    if (!m || typeof m.role !== 'string' || typeof m.content !== 'string') {
-      return json({ error: 'invalid message shape' }, 400)
-    }
-  }
+  const { messages } = parsed.data
 
   const url = `${HERMES_BASE_URL.replace(/\/$/, '')}/v1/chat/completions`
   let upstream: Response

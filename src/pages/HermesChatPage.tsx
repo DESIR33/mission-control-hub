@@ -9,6 +9,19 @@ import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { safeFormat } from "@/lib/date-utils";
+import { z } from "zod";
+
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_MESSAGES_PER_REQUEST = 50;
+
+const MessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
+});
+
+const RequestBodySchema = z.object({
+  messages: z.array(MessageSchema).min(1).max(MAX_MESSAGES_PER_REQUEST),
+});
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Conversation = { id: string; title: string; updated_at: string };
@@ -106,9 +119,16 @@ export default function HermesChatPage() {
         content: text,
       });
 
+      // Validate outgoing payload
+      const parseResult = RequestBodySchema.safeParse({ messages: next });
+      if (!parseResult.success) {
+        const issues = parseResult.error.issues.map((i) => i.message).join("; ");
+        throw new Error(`Validation failed: ${issues}`);
+      }
+
       // Call proxy
       const { data, error: fnErr } = await supabase.functions.invoke("hermes-proxy", {
-        body: { messages: next },
+        body: parseResult.data,
       });
       if (fnErr) throw fnErr;
       if (data?.error) throw new Error(data.error);
