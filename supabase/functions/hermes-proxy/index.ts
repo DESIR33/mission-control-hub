@@ -58,15 +58,11 @@ Deno.serve(async (req) => {
     return json({ error: 'Invalid JSON' }, 400)
   }
 
-  const messages = body?.messages
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return json({ error: 'messages array required' }, 400)
+  const parsed = RequestBodySchema.safeParse(body)
+  if (!parsed.success) {
+    return json({ error: 'Invalid request body', details: parsed.error.issues.map((i: any) => i.message) }, 400)
   }
-  for (const m of messages) {
-    if (!m || typeof m.role !== 'string' || typeof m.content !== 'string') {
-      return json({ error: 'invalid message shape' }, 400)
-    }
-  }
+  const { messages } = parsed.data
 
   const url = `${HERMES_BASE_URL.replace(/\/$/, '')}/v1/chat/completions`
   let upstream: Response
