@@ -59,6 +59,38 @@ Deno.serve(async (req) => {
   }
   const { input, conversation } = parsed.data
 
+  // Build a compact Mission Command Center snapshot under the caller's RLS
+  // context. Never use the service role here — only the caller's own rows.
+  let mccContext = ''
+  try {
+    const { data: tasks, error: tasksErr } = await supabase
+      .from('tasks')
+      .select('title, status, priority, due_date, task_projects(name)')
+      .not('status', 'in', '(done,completed,cancelled,archived)')
+      .order('due_date', { ascending: true, nullsFirst: false })
+      .limit(25)
+
+    if (tasksErr) {
+      console.warn('[hermes-proxy] MCC tasks query failed:', tasksErr.message)
+    } else if (tasks && tasks.length > 0) {
+      const lines = tasks.map((t: any) => {
+        const proj = t.task_projects?.name ? ` [${t.task_projects.name}]` : ''
+        const due = t.due_date ? ` (due ${String(t.due_date).slice(0, 10)})` : ''
+        const pri = t.priority ? ` <${t.priority}>` : ''
+        return `- ${t.title || 'Untitled'}${proj}${pri}${due} — ${t.status}`
+      })
+      let block = `Open tasks (${tasks.length}):\n${lines.join('\n')}`
+      if (block.length > 1500) block = block.slice(0, 1497) + '...'
+      mccContext = block
+    }
+  } catch (e: any) {
+    console.warn('[hermes-proxy] MCC snapshot error:', e?.message || e)
+  }
+
+  const instructions = mccContext
+    ? `You are assisting the user with their business operations. Current Mission Command Center snapshot — use when relevant, don't repeat it verbatim unless asked:\n\n${mccContext}`
+    : undefined
+
   const url = `${HERMES_BASE_URL.replace(/\/$/, '')}/v1/responses`
   let upstream: Response
   try {
@@ -74,6 +106,7 @@ Deno.serve(async (req) => {
         conversation,
         store: true,
         stream: true,
+        ...(instructions ? { instructions } : {}),
       }),
     })
   } catch (_e) {
