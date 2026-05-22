@@ -468,27 +468,31 @@ export default function HermesChatPage() {
               Start a conversation with Hermes.
             </div>
           )}
-          {messages.map((m, i) => (
-            <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-              <Card
-                className={cn(
-                  "max-w-[80%] px-4 py-2.5 text-sm whitespace-pre-wrap rounded-2xl",
-                  m.role === "user"
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-muted"
-                )}
-              >
-                {m.content}
-              </Card>
-            </div>
-          ))}
-          {loading && (
-            <div className="flex justify-start">
-              <Card className="px-4 py-2.5 bg-muted rounded-2xl">
-                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-              </Card>
-            </div>
-          )}
+          {messages.map((m, i) => {
+            const isEmptyAssistant = m.role === "assistant" && m.content.length === 0;
+            return (
+              <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
+                <Card
+                  className={cn(
+                    "max-w-[80%] px-4 py-2.5 text-sm whitespace-pre-wrap rounded-2xl",
+                    m.role === "user"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-muted"
+                  )}
+                >
+                  {isEmptyAssistant ? (
+                    <span className="inline-flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span className="text-xs">working…</span>
+                    </span>
+                  ) : (
+                    m.content
+                  )}
+                </Card>
+              </div>
+            );
+          })}
+
           {error && (
             <div className="flex justify-start">
               <Alert variant="destructive" className="max-w-[80%] rounded-2xl border-destructive/50">
