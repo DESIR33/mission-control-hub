@@ -87,8 +87,70 @@ Deno.serve(async (req) => {
     console.warn('[hermes-proxy] MCC snapshot error:', e?.message || e)
   }
 
-  const instructions = mccContext
-    ? `You are assisting the user with their business operations. Current Mission Command Center snapshot — use when relevant, don't repeat it verbatim unless asked:\n\n${mccContext}`
+  // Upcoming contact follow-ups (RLS-scoped to caller)
+  let contactFollowUps = ''
+  try {
+    const todayIso = new Date().toISOString().slice(0, 10)
+    const { data: contacts, error: contactsErr } = await supabase
+      .from('contacts')
+      .select('first_name, last_name, next_follow_up_date, last_outreach_date, vip_tier, company:companies(name)')
+      .not('next_follow_up_date', 'is', null)
+      .gte('next_follow_up_date', todayIso)
+      .is('deleted_at', null)
+      .order('next_follow_up_date', { ascending: true })
+      .limit(15)
+
+    if (contactsErr) {
+      console.warn('[hermes-proxy] MCC contacts query failed:', contactsErr.message)
+    } else if (contacts && contacts.length > 0) {
+      const lines = contacts.map((c: any) => {
+        const name = [c.first_name, c.last_name].filter(Boolean).join(' ') || 'Unnamed'
+        const co = c.company?.name ? ` @ ${c.company.name}` : ''
+        const vip = c.vip_tier && c.vip_tier !== 'none' ? ` <${c.vip_tier}>` : ''
+        const due = ` (follow up ${String(c.next_follow_up_date).slice(0, 10)})`
+        const last = c.last_outreach_date ? `, last reached ${String(c.last_outreach_date).slice(0, 10)}` : ''
+        return `- ${name}${co}${vip}${due}${last}`
+      })
+      contactFollowUps = `Upcoming contact follow-ups (${contacts.length}):\n${lines.join('\n')}`
+    }
+  } catch (e: any) {
+    console.warn('[hermes-proxy] MCC contact follow-ups error:', e?.message || e)
+  }
+
+  // Open deals nearing close (RLS-scoped to caller)
+  let openDeals = ''
+  try {
+    const { data: deals, error: dealsErr } = await supabase
+      .from('deals')
+      .select('title, stage, value, currency, expected_close_date, company:companies(name), contact:contacts(first_name, last_name)')
+      .not('stage', 'in', '(closed_won,closed_lost)')
+      .is('deleted_at', null)
+      .order('expected_close_date', { ascending: true, nullsFirst: false })
+      .limit(15)
+
+    if (dealsErr) {
+      console.warn('[hermes-proxy] MCC deals query failed:', dealsErr.message)
+    } else if (deals && deals.length > 0) {
+      const lines = deals.map((d: any) => {
+        const val = d.value ? ` ${d.currency || '$'}${d.value}` : ''
+        const close = d.expected_close_date ? ` (close ${String(d.expected_close_date).slice(0, 10)})` : ''
+        const who = d.company?.name
+          ? ` — ${d.company.name}`
+          : d.contact ? ` — ${[d.contact.first_name, d.contact.last_name].filter(Boolean).join(' ')}` : ''
+        return `- ${d.title || 'Untitled'}${who} <${d.stage}>${val}${close}`
+      })
+      openDeals = `Open deals (${deals.length}):\n${lines.join('\n')}`
+    }
+  } catch (e: any) {
+    console.warn('[hermes-proxy] MCC deals error:', e?.message || e)
+  }
+
+  const sections = [mccContext, contactFollowUps, openDeals].filter(Boolean)
+  let combined = sections.join('\n\n')
+  if (combined.length > 4000) combined = combined.slice(0, 3997) + '...'
+
+  const instructions = combined
+    ? `You are assisting the user with their business operations. Current Mission Command Center snapshot — use when relevant, don't repeat it verbatim unless asked:\n\n${combined}`
     : undefined
 
   const url = `${HERMES_BASE_URL.replace(/\/$/, '')}/v1/responses`
