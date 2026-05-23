@@ -39,6 +39,7 @@ import { AgentImpactAttribution } from "@/components/agents/AgentImpactAttributi
 import { AgentLearningPanel } from "@/components/agents/AgentLearningPanel";
 import { AgentChainWorkflows } from "@/components/agents/AgentChainWorkflows";
 import { CreateAgentDialog } from "@/components/agents/CreateAgentDialog";
+import { PendingDeletionsPanel } from "@/components/ai-hub/PendingDeletionsPanel";
 import type { AgentDefinition, AgentSkill } from "@/types/agents";
 
 export function AgentHubContent() {
@@ -163,6 +164,8 @@ export function AgentHubContent() {
         <Card><CardContent className="p-4 flex items-center gap-3"><Activity className="h-8 w-8 text-green-400" /><div><p className="text-2xl font-bold">{todayExecutions.length}</p><p className="text-xs text-muted-foreground">Runs Today</p></div></CardContent></Card>
         <Card><CardContent className="p-4 flex items-center gap-3"><FileText className="h-8 w-8 text-blue-400" /><div><p className="text-2xl font-bold">{totalProposalsToday}</p><p className="text-xs text-muted-foreground">Proposals Today</p></div></CardContent></Card>
       </div>
+
+      <PendingDeletionsPanel />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {agents.map((agent) => {
