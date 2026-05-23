@@ -6013,6 +6013,62 @@ export type Database = {
           },
         ]
       }
+      pending_deletions: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          entity_id: string
+          entity_snapshot: Json
+          entity_type: string
+          id: string
+          reason: string | null
+          requested_by: string | null
+          requested_by_label: string | null
+          status: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          entity_id: string
+          entity_snapshot?: Json
+          entity_type: string
+          id?: string
+          reason?: string | null
+          requested_by?: string | null
+          requested_by_label?: string | null
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          entity_id?: string
+          entity_snapshot?: Json
+          entity_type?: string
+          id?: string
+          reason?: string | null
+          requested_by?: string | null
+          requested_by_label?: string | null
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_deletions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_transactions: {
         Row: {
           approximate_payout_date: string | null
@@ -11111,6 +11167,30 @@ export type Database = {
           weighted_avg_view_percentage: number
         }[]
       }
+      approve_pending_deletion: {
+        Args: { p_id: string }
+        Returns: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          entity_id: string
+          entity_snapshot: Json
+          entity_type: string
+          id: string
+          reason: string | null
+          requested_by: string | null
+          requested_by_label: string | null
+          status: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pending_deletions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       bootstrap_workspace: {
         Args: { ws_name: string; ws_slug: string }
         Returns: string
@@ -11225,6 +11305,30 @@ export type Database = {
           p_workspace_id: string
         }
         Returns: undefined
+      }
+      reject_pending_deletion: {
+        Args: { p_id: string; p_reason?: string }
+        Returns: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          entity_id: string
+          entity_snapshot: Json
+          entity_type: string
+          id: string
+          reason: string | null
+          requested_by: string | null
+          requested_by_label: string | null
+          status: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pending_deletions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       seed_default_expense_categories: {
         Args: { ws_id: string }
